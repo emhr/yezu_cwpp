@@ -1,0 +1,43 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yezu CWPP · 主机健康</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#192a41;font:14px system-ui}header{background:#10243b;color:white;padding:21px 6%;display:flex;align-items:center;gap:14px}b{font-size:19px}header b:first-child{background:#42e3bd;color:#10243b;padding:4px 10px;border-radius:9px}main{max-width:1240px;margin:40px auto;padding:0 4%}small{display:block;color:#66788c;margin-top:5px}header span{margin-left:auto;color:#97e8d6}section{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:25px 0}article,.panel{background:white;border-radius:14px;border:1px solid #dfe6ee;padding:22px}strong{display:block;font:600 34px system-ui;margin-top:8px}.panel{overflow:auto}input,select{border:1px solid #d7dfe9;border-radius:7px;padding:10px;margin:0 6px 16px 0;color:inherit;background:white}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:16px 10px;text-align:left;border-top:1px solid #edf1f6}th{font-weight:500;color:#617088;font-size:13px}progress{display:block;width:75px;height:7px;accent-color:#008b78;margin-top:7px}.warn{color:#b54708}.good{color:#007763}#empty{text-align:center;padding:30px;color:#66788c}
+</style>
+<header><b>Y</b><b>Yezu CWPP</b><span id="sync">正在连接</span></header>
+<main><h1>主机健康</h1>每 10 秒刷新 · 超过 90 秒未收到心跳即离线
+<section id="cards"></section>
+<div class="panel"><input id="query" placeholder="搜索主机、IP 或 ID"><select id="filter"><option>全部状态</option><option>在线</option><option>离线</option><option>资源告警</option></select>
+<table><thead><tr><th>主机 / ID<th>系统 / IP<th>CPU<th>内存<th>系统盘<th>最近心跳<th>状态</tr></thead><tbody id="rows"></tbody></table>
+<div id="empty">等待 Agent 注册</div></div></main>
+<script>
+const $=id=>document.getElementById(id)
+let data=[]
+function add(parent,tag,text,cls=''){
+ const el=document.createElement(tag);el.textContent=text;el.className=cls;parent.append(el);return el
+}
+function draw(){
+ const online=data.filter(h=>h.Online),alarm=online.filter(h=>h.Alerts.length)
+ $('cards').replaceChildren()
+ ;[['主机总数',data.length],['在线',online.length,'good'],['离线',data.length-online.length],['资源告警主机',alarm.length,'warn']].forEach(([k,v,c])=>add(add($('cards'),'article',k),'strong',v,c))
+ $('rows').replaceChildren()
+ for(const h of data){
+ if(![true,h.Online,!h.Online,alarm.includes(h)][$('filter').selectedIndex]||![h.ID,h.IP,h.Name].join(' ').toLowerCase().includes($('query').value.toLowerCase()))continue
+ const row=add($('rows'),'tr','')
+ const cell=t=>add(row,'td',t)
+ add(cell(h.Name),'small',h.ID);add(cell(h.OS+' / '+h.Arch),'small',h.IP)
+ for(const n of [h.CPU,h.RAM,h.Disk]){
+ const bar=add(cell(n.toFixed(1)+'%'),'progress','');bar.max=100;bar.value=n
+ }
+ cell(new Date(h.Seen).toLocaleString())
+ cell(h.Alerts.length?h.Alerts.join(' · ')+(h.Online?' 偏高':''):'在线').className=h.Alerts.length?'warn':'good'
+ }
+ $('empty').hidden=$('rows').children.length>0
+ $('empty').textContent=data.length?'没有匹配的主机':'等待 Agent 注册'
+}
+async function refresh(){
+ try{const res=await fetch('/hosts');if(!res.ok)throw Error();data=await res.json();draw();$('sync').textContent='已更新 '+new Date().toLocaleTimeString()}
+ catch{$('sync').textContent='刷新失败 · 数据可能过期'}
+ setTimeout(refresh,10000)
+}
+$('query').oninput=$('filter').onchange=draw;refresh()
+</script></html>

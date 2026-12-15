@@ -1,0 +1,6 @@
+.git
+.env
+agent.id
+*.exe
+yezu-agent
+yezu-server

@@ -1,0 +1,6 @@
+.env
+agent.id
+*.exe
+yezu-agent
+yezu-server
+*.log
