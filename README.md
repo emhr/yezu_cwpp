@@ -1,10 +1,28 @@
-# Yezu CWPP v0.5
+# Yezu CWPP v0.6
 
 学习版主机健康监控平台。Go Agent → gRPC / Protobuf → Go Server → MongoDB → 内嵌中文管理页。资产保存最新快照，告警支持历史回看和确认。暂未实现入侵检测和外部通知。
 
+## v0.6 主机安全
+
+在事件中心按 SSH 登录、文件变更、采集异常筛选。Linux Agent 默认不启用此模块。先升级服务端，再用新 Agent 覆盖 /usr/local/bin/yezu-agent。需要 systemd、journalctl 和 OpenSSH。以下命令以管理员身份在项目目录执行，假设已安装 yezu-agent.service，且当前系统采用 systemd-journal 组。
+
+```bash
+getent group yezu-readers || groupadd --system yezu-readers
+install -m644 deploy/yezu-ssh.service /etc/systemd/system/
+mkdir -p /etc/systemd/system/yezu-agent.service.d
+printf '[Service]\nSupplementaryGroups=yezu-readers\nEnvironment=YEZU_SECURITY=1\n' > /etc/systemd/system/yezu-agent.service.d/security.conf
+systemctl daemon-reload
+systemctl enable --now yezu-ssh.service
+systemctl restart yezu-agent
+```
+
+独立的临时账号拥有 journal 读取权限，服务隔离网络，每 30 秒读取 ssh.service 和 sshd.service 最近 5 分钟最多 2000 条日志。只解析标准 Accepted / Failed 记录。账号、来源 IP、时间和结果会存入受限快照及服务器审计记录，已结束事件保留约 30 天。无原始日志上报。主 Agent 不需要日志组权限。限流、非标准日志、时钟偏差和长时间离线可能造成漏报。每台主机同一来源 IP 在 5 分钟内累计失败 5 次触发告警，降到阈值以下自动恢复。
+
+每 30 秒比对 /etc/passwd、/etc/group、/etc/hosts 和 /etc/ssh/sshd_config 的 SHA-256。首次上报建立基线，仅代表首次观察到的状态。内容恢复后告警自动关闭，确认告警不会重置基线。采样间短暂变化、文件权限和目录内其他配置不在监控范围。停用时移除 YEZU_SECURITY 环境设置、重启 Agent 并停止 yezu-ssh.service。
+
 ## 更新内容
 
-- v0.5 安全事件与告警中心。记录控制台管理员登录成功和失败，失败合并计数，5 分钟无新失败自动结束。每 15 秒检查最新心跳，离线时不把上次资源异常标为恢复。相同主机、同类持续告警只保留一条，确认后仍跟踪，恢复后再次触发会生成新记录。MongoDB events 集合保留已结束事件约 30 天。页面最多展示 300 条，活动告警优先。控制台登录审计不包含宿主机 SSH 日志。
+- v0.5 安全事件与告警中心。记录控制台管理员登录成功和失败，失败合并计数，5 分钟无新失败自动结束。每 15 秒检查最新心跳，离线时不把上次资源异常标为恢复。相同主机、同类持续告警只保留一条，确认后仍跟踪，恢复后再次触发会生成新记录。MongoDB events 集合保留已结束事件约 30 天。页面最多展示 300 条，活动告警优先。
 - 软件包采集默认关闭，若需要可在 Agent 环境中指定 PLUGINS=process,port,container,software。
 
 - v0.2 采集插件注册表。通过 PLUGINS 配置启用的内置插件，逗号分隔，默认 process,port,container，可选 software。新插件需编译进 Agent，不支持动态加载。

@@ -50,6 +50,12 @@ func sample(id string) (core.Host, error) {
 	return h, nil
 }
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--export-ssh" {
+		if err := exportSSH(); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	id := os.Getenv("HOST_ID")
 	if id == "" {
 		b, e := os.ReadFile("agent.id")
@@ -84,6 +90,9 @@ func main() {
 	client := wire.NewAgentClient(conn)
 	ctx := metadata.AppendToOutgoingContext(context.Background(), "authorization", "Bearer "+token)
 	go inventoryLoop(ctx, client, id)
+	if os.Getenv("YEZU_SECURITY") == "1" {
+		go securityLoop(ctx, client, id)
+	}
 	ticker := time.NewTicker(30 * time.Second)
 	for {
 		h, e := sample(id)

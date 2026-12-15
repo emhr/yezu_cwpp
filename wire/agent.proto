@@ -2,6 +2,7 @@ syntax = "proto3";
 package yezu;
 option go_package = "github.com/emhr/yezu_cwpp/wire";
 service Agent {
+  rpc Security (SecurityReport) returns (Ack);
   rpc Heartbeat (Metrics) returns (Ack);
   rpc Inventory (Snapshot) returns (Ack);
 }
@@ -30,4 +31,17 @@ message Item {
   string name=1;
   string value=2;
   string detail=3;
+}
+
+message SecurityReport {
+  string id = 1;
+  repeated Login logins = 2;
+  map<string,string> files = 3;
+  string warning = 4;
+}
+message Login {
+  int64 micros = 1;
+  string account = 2;
+  string ip = 3;
+  bool accepted = 4;
 }

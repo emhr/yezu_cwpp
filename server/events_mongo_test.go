@@ -70,4 +70,5 @@ func TestEventLifecycle(t *testing.T) {
 	if n, e := c.CountDocuments(ctx, bson.M{}); e != nil || n != 4 {
 		t.Fatal(n, e)
 	}
+	checkSecurity(t, ctx, a)
 }

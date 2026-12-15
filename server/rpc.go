@@ -38,9 +38,10 @@ func (d db) read(ctx context.Context, id string) (document, error) {
 
 type rpcServer struct {
 	wire.UnimplementedAgentServer
-	hosts  store
-	assets inventoryStore
-	token  string
+	security securityStore
+	hosts    store
+	assets   inventoryStore
+	token    string
 }
 
 func (s *rpcServer) auth(ctx context.Context, id string) error {
@@ -89,6 +90,6 @@ func serveRPC(d db, token string) {
 		log.Fatal(e)
 	}
 	server := grpc.NewServer()
-	wire.RegisterAgentServer(server, &rpcServer{hosts: d, assets: d, token: token})
+	wire.RegisterAgentServer(server, &rpcServer{security: securityStore{center{d.c.Database().Collection("events")}, d.c.Database().Collection("baseline")}, hosts: d, assets: d, token: token})
 	log.Fatal(server.Serve(l))
 }

@@ -337,6 +337,142 @@ func (x *Item) GetDetail() string {
 	return ""
 }
 
+type SecurityReport struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Logins        []*Login               `protobuf:"bytes,2,rep,name=logins,proto3" json:"logins,omitempty"`
+	Files         map[string]string      `protobuf:"bytes,3,rep,name=files,proto3" json:"files,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Warning       string                 `protobuf:"bytes,4,opt,name=warning,proto3" json:"warning,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SecurityReport) Reset() {
+	*x = SecurityReport{}
+	mi := &file_wire_agent_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecurityReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecurityReport) ProtoMessage() {}
+
+func (x *SecurityReport) ProtoReflect() protoreflect.Message {
+	mi := &file_wire_agent_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecurityReport.ProtoReflect.Descriptor instead.
+func (*SecurityReport) Descriptor() ([]byte, []int) {
+	return file_wire_agent_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SecurityReport) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SecurityReport) GetLogins() []*Login {
+	if x != nil {
+		return x.Logins
+	}
+	return nil
+}
+
+func (x *SecurityReport) GetFiles() map[string]string {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *SecurityReport) GetWarning() string {
+	if x != nil {
+		return x.Warning
+	}
+	return ""
+}
+
+type Login struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Micros        int64                  `protobuf:"varint,1,opt,name=micros,proto3" json:"micros,omitempty"`
+	Account       string                 `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	Ip            string                 `protobuf:"bytes,3,opt,name=ip,proto3" json:"ip,omitempty"`
+	Accepted      bool                   `protobuf:"varint,4,opt,name=accepted,proto3" json:"accepted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Login) Reset() {
+	*x = Login{}
+	mi := &file_wire_agent_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Login) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Login) ProtoMessage() {}
+
+func (x *Login) ProtoReflect() protoreflect.Message {
+	mi := &file_wire_agent_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Login.ProtoReflect.Descriptor instead.
+func (*Login) Descriptor() ([]byte, []int) {
+	return file_wire_agent_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *Login) GetMicros() int64 {
+	if x != nil {
+		return x.Micros
+	}
+	return 0
+}
+
+func (x *Login) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *Login) GetIp() string {
+	if x != nil {
+		return x.Ip
+	}
+	return ""
+}
+
+func (x *Login) GetAccepted() bool {
+	if x != nil {
+		return x.Accepted
+	}
+	return false
+}
+
 var File_wire_agent_proto protoreflect.FileDescriptor
 
 const file_wire_agent_proto_rawDesc = "" +
@@ -364,8 +500,23 @@ const file_wire_agent_proto_rawDesc = "" +
 	"\x04Item\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\x12\x16\n" +
-	"\x06detail\x18\x03 \x01(\tR\x06detail2V\n" +
-	"\x05Agent\x12%\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\"\xd0\x01\n" +
+	"\x0eSecurityReport\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
+	"\x06logins\x18\x02 \x03(\v2\v.yezu.LoginR\x06logins\x125\n" +
+	"\x05files\x18\x03 \x03(\v2\x1f.yezu.SecurityReport.FilesEntryR\x05files\x12\x18\n" +
+	"\awarning\x18\x04 \x01(\tR\awarning\x1a8\n" +
+	"\n" +
+	"FilesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"e\n" +
+	"\x05Login\x12\x16\n" +
+	"\x06micros\x18\x01 \x01(\x03R\x06micros\x12\x18\n" +
+	"\aaccount\x18\x02 \x01(\tR\aaccount\x12\x0e\n" +
+	"\x02ip\x18\x03 \x01(\tR\x02ip\x12\x1a\n" +
+	"\baccepted\x18\x04 \x01(\bR\baccepted2\x83\x01\n" +
+	"\x05Agent\x12+\n" +
+	"\bSecurity\x12\x14.yezu.SecurityReport\x1a\t.yezu.Ack\x12%\n" +
 	"\tHeartbeat\x12\r.yezu.Metrics\x1a\t.yezu.Ack\x12&\n" +
 	"\tInventory\x12\x0e.yezu.Snapshot\x1a\t.yezu.AckB Z\x1egithub.com/emhr/yezu_cwpp/wireb\x06proto3"
 
@@ -381,26 +532,33 @@ func file_wire_agent_proto_rawDescGZIP() []byte {
 	return file_wire_agent_proto_rawDescData
 }
 
-var file_wire_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_wire_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_wire_agent_proto_goTypes = []any{
-	(*Ack)(nil),      // 0: yezu.Ack
-	(*Metrics)(nil),  // 1: yezu.Metrics
-	(*Snapshot)(nil), // 2: yezu.Snapshot
-	(*Group)(nil),    // 3: yezu.Group
-	(*Item)(nil),     // 4: yezu.Item
+	(*Ack)(nil),            // 0: yezu.Ack
+	(*Metrics)(nil),        // 1: yezu.Metrics
+	(*Snapshot)(nil),       // 2: yezu.Snapshot
+	(*Group)(nil),          // 3: yezu.Group
+	(*Item)(nil),           // 4: yezu.Item
+	(*SecurityReport)(nil), // 5: yezu.SecurityReport
+	(*Login)(nil),          // 6: yezu.Login
+	nil,                    // 7: yezu.SecurityReport.FilesEntry
 }
 var file_wire_agent_proto_depIdxs = []int32{
 	3, // 0: yezu.Snapshot.groups:type_name -> yezu.Group
 	4, // 1: yezu.Group.rows:type_name -> yezu.Item
-	1, // 2: yezu.Agent.Heartbeat:input_type -> yezu.Metrics
-	2, // 3: yezu.Agent.Inventory:input_type -> yezu.Snapshot
-	0, // 4: yezu.Agent.Heartbeat:output_type -> yezu.Ack
-	0, // 5: yezu.Agent.Inventory:output_type -> yezu.Ack
-	4, // [4:6] is the sub-list for method output_type
-	2, // [2:4] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	6, // 2: yezu.SecurityReport.logins:type_name -> yezu.Login
+	7, // 3: yezu.SecurityReport.files:type_name -> yezu.SecurityReport.FilesEntry
+	5, // 4: yezu.Agent.Security:input_type -> yezu.SecurityReport
+	1, // 5: yezu.Agent.Heartbeat:input_type -> yezu.Metrics
+	2, // 6: yezu.Agent.Inventory:input_type -> yezu.Snapshot
+	0, // 7: yezu.Agent.Security:output_type -> yezu.Ack
+	0, // 8: yezu.Agent.Heartbeat:output_type -> yezu.Ack
+	0, // 9: yezu.Agent.Inventory:output_type -> yezu.Ack
+	7, // [7:10] is the sub-list for method output_type
+	4, // [4:7] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_wire_agent_proto_init() }
@@ -414,7 +572,7 @@ func file_wire_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_wire_agent_proto_rawDesc), len(file_wire_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -19,6 +19,7 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	Agent_Security_FullMethodName  = "/yezu.Agent/Security"
 	Agent_Heartbeat_FullMethodName = "/yezu.Agent/Heartbeat"
 	Agent_Inventory_FullMethodName = "/yezu.Agent/Inventory"
 )
@@ -27,6 +28,7 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type AgentClient interface {
+	Security(ctx context.Context, in *SecurityReport, opts ...grpc.CallOption) (*Ack, error)
 	Heartbeat(ctx context.Context, in *Metrics, opts ...grpc.CallOption) (*Ack, error)
 	Inventory(ctx context.Context, in *Snapshot, opts ...grpc.CallOption) (*Ack, error)
 }
@@ -37,6 +39,16 @@ type agentClient struct {
 
 func NewAgentClient(cc grpc.ClientConnInterface) AgentClient {
 	return &agentClient{cc}
+}
+
+func (c *agentClient) Security(ctx context.Context, in *SecurityReport, opts ...grpc.CallOption) (*Ack, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Ack)
+	err := c.cc.Invoke(ctx, Agent_Security_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *agentClient) Heartbeat(ctx context.Context, in *Metrics, opts ...grpc.CallOption) (*Ack, error) {
@@ -63,6 +75,7 @@ func (c *agentClient) Inventory(ctx context.Context, in *Snapshot, opts ...grpc.
 // All implementations must embed UnimplementedAgentServer
 // for forward compatibility.
 type AgentServer interface {
+	Security(context.Context, *SecurityReport) (*Ack, error)
 	Heartbeat(context.Context, *Metrics) (*Ack, error)
 	Inventory(context.Context, *Snapshot) (*Ack, error)
 	mustEmbedUnimplementedAgentServer()
@@ -75,6 +88,9 @@ type AgentServer interface {
 // pointer dereference when methods are called.
 type UnimplementedAgentServer struct{}
 
+func (UnimplementedAgentServer) Security(context.Context, *SecurityReport) (*Ack, error) {
+	return nil, status.Error(codes.Unimplemented, "method Security not implemented")
+}
 func (UnimplementedAgentServer) Heartbeat(context.Context, *Metrics) (*Ack, error) {
 	return nil, status.Error(codes.Unimplemented, "method Heartbeat not implemented")
 }
@@ -100,6 +116,24 @@ func RegisterAgentServer(s grpc.ServiceRegistrar, srv AgentServer) {
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&Agent_ServiceDesc, srv)
+}
+
+func _Agent_Security_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SecurityReport)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServer).Security(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Agent_Security_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServer).Security(ctx, req.(*SecurityReport))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _Agent_Heartbeat_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -145,6 +179,10 @@ var Agent_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "yezu.Agent",
 	HandlerType: (*AgentServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "Security",
+			Handler:    _Agent_Security_Handler,
+		},
 		{
 			MethodName: "Heartbeat",
 			Handler:    _Agent_Heartbeat_Handler,

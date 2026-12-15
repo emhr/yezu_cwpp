@@ -4,13 +4,13 @@
 *{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#192a41;font:14px system-ui}header{background:#10243b;color:white;padding:21px 6%;display:flex;align-items:center;gap:14px}b{font-size:19px}header b:first-child{background:#42e3bd;color:#10243b;padding:4px 10px;border-radius:9px}main{max-width:1240px;margin:40px auto;padding:0 4%}small{display:block;color:#66788c;margin-top:5px}header span{margin-left:auto;color:#97e8d6}section{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:25px 0}article,.panel{background:white;border-radius:14px;border:1px solid #dfe6ee;padding:22px}strong{display:block;font:600 34px system-ui;margin-top:8px}.panel{overflow:auto}input,select{border:1px solid #d7dfe9;border-radius:7px;padding:10px;margin:0 6px 16px 0;color:inherit;background:white}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:16px 10px;text-align:left;border-top:1px solid #edf1f6}th{font-weight:500;color:#617088;font-size:13px}progress{display:block;width:75px;height:7px;accent-color:#008b78;margin-top:7px}.warn{color:#b54708}.good{color:#007763}#empty{text-align:center;padding:30px;color:#66788c}
 button{background:#e1f6f0;color:#066754;border:0;border-radius:8px;cursor:pointer;padding:9px 14px;font-weight:600}button:hover,button.active{background:#046c5b;color:white}dialog{width:min(890px,96%);border:0;border-radius:17px;color:inherit;padding:25px}dialog::backdrop{background:#09223980}dialog h2{margin:0 0 5px}nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}#list{height:44vh;overflow:auto}#list th{position:sticky;top:0;background:white}#list td{white-space:normal;overflow-wrap:anywhere}#list table{table-layout:fixed}#note{color:#994619}#close{float:right}
 </style>
-<header><b>Y</b><b>Yezu CWPP · v0.5</b><span id="sync">正在连接</span><form method="post" action="/logout"><button>退出登录</button></form></header>
+<header><b>Y</b><b>Yezu CWPP · v0.6</b><span id="sync">正在连接</span><form method="post" action="/logout"><button>退出登录</button></form></header>
 <main><nav id="views"><button id="home" class="active">主机健康</button><button id="inbox">安全事件与告警</button></nav>
-<div id="events" hidden><h1>安全事件与告警</h1>每 15 秒检查主机 · 已结束记录保留 30 天 · 最多展示 300 条
+<div id="events" hidden><h1>安全事件与告警</h1>主机健康 15 秒 · 安全采集 30 秒 · 已结束记录保留 30 天 · 最多展示 300 条
 <section id="summary"></section>
-<div class="panel"><input id="searchEvent" placeholder="搜索事件或主机"><select id="state"><option>全部状态</option><option>待确认</option><option>已确认</option><option>已恢复</option><option>审计</option></select>
+<div class="panel"><input id="searchEvent" placeholder="搜索事件或主机"><select id="kind"><option>全部来源</option><option>SSH 登录</option><option>文件变更</option><option>控制台</option><option>主机健康</option><option>采集异常</option></select><select id="state"><option>全部状态</option><option>待确认</option><option>已确认</option><option>已恢复</option><option>审计</option></select>
 <table><thead><tr><th>级别<th>事件与来源<th>最近证据<th>首次 / 最近时间<th>状态<th>操作</tr></thead><tbody id="log"></tbody></table>
-<p id="blank">正在读取…</p></div></div>
+<p id="blank">正在读取…</p></div><details style="margin:20px 0"><summary>安全事件规则与恢复条件</summary><p>SSH 登录成功和失败均记录审计。同主机、同来源 IP 在 5 分钟内失败至少 5 次触发高危告警，窗口内少于 5 次时恢复。</p><p>关键文件对照首次采集的 SHA-256 摘要，内容还原后自动恢复。确认只表示已查看。采集不可用时请检查 yezu-ssh.service。</p></details></div>
 <div id="health"><h1>主机健康</h1>每 10 秒刷新 · 超过 90 秒未收到心跳即离线
 <section id="cards"></section>
 <div class="panel"><input id="query" placeholder="搜索主机、IP 或 ID"><select id="filter"><option>全部状态</option><option>在线</option><option>离线</option><option>资源告警</option></select>
@@ -96,6 +96,8 @@ function drawEvents(){
  }
  for(const e of events){
  const s=state(e)
+ const group=e.Title.startsWith('SSH')?1:e.Title==='关键文件变更'?2:e.Source==='控制台'?3:e.Title==='安全采集异常'?5:4
+ if($('kind').selectedIndex&&$('kind').selectedIndex!==group)continue
  if($('state').selectedIndex&&$('state').value!==s)continue
  if(!(e.Title+e.Source+e.Detail).toLowerCase().includes($('searchEvent').value.toLowerCase()))continue
  const row=add($('log'),'tr','')
@@ -126,7 +128,7 @@ async function loadEvents(){
  if(!res.ok)throw Error()
  events=await res.json();events.sort((a,b)=>Number(!!a.End)-Number(!!b.End)||Date.parse(b.Last)-Date.parse(a.Last));drawEvents()
 }
-$('state').onchange=$('searchEvent').oninput=drawEvents
+$('kind').onchange=$('state').onchange=$('searchEvent').oninput=drawEvents
 function view(){
  const inbox=location.hash==='#events'
  $('health').hidden=inbox;$('events').hidden=!inbox

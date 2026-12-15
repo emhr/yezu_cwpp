@@ -1,0 +1,21 @@
+[Unit]
+Description=Yezu SSH audit snapshot
+
+[Service]
+Type=simple
+DynamicUser=yes
+Group=yezu-readers
+SupplementaryGroups=systemd-journal
+RuntimeDirectory=yezu-ssh
+RuntimeDirectoryMode=0750
+Restart=on-failure
+RestartSec=15
+UMask=0027
+NoNewPrivileges=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+ExecStart=/bin/sh -ec 'while true; do /usr/local/bin/yezu-agent --export-ssh; sleep 30; done'
+
+[Install]
+WantedBy=multi-user.target
