@@ -1,9 +1,13 @@
 package main
 
 import (
-	"bytes"
+	"context"
 	"crypto/rand"
-	"encoding/json"
+	"github.com/emhr/yezu_cwpp/wire"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
+
 	"fmt"
 	"github.com/emhr/yezu_cwpp/core"
 	"github.com/shirou/gopsutil/v4/cpu"
@@ -11,8 +15,7 @@ import (
 	"github.com/shirou/gopsutil/v4/mem"
 	"log"
 	"net"
-	"net/http"
-	"net/url"
+
 	"os"
 	"runtime"
 	"time"
@@ -61,38 +64,36 @@ func main() {
 			id = string(b)
 		}
 	}
-	base := os.Getenv("SERVER_URL")
-	if base == "" {
-		base = "http://127.0.0.1:8787"
+	addr := os.Getenv("GRPC_ADDR")
+	if addr == "" {
+		addr = "127.0.0.1:8788"
 	}
-	u, e := url.Parse(base)
-	if e != nil || !(u.Scheme == "https" || u.Scheme == "http" && (u.Hostname() == "localhost" || net.ParseIP(u.Hostname()).IsLoopback())) {
-		log.Fatal("remote servers require HTTPS")
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil || !net.ParseIP(host).IsLoopback() {
+		log.Fatal("use a loopback IP or local SSH tunnel for GRPC_ADDR")
 	}
 	token := os.Getenv("AGENT_TOKEN")
 	if len(token) < 24 {
-		log.Fatal("set AGENT_TOKEN (24+ chars)")
+		log.Fatal("missing AGENT_TOKEN")
 	}
-	client := http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	conn, err := grpc.NewClient("passthrough:///"+addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer conn.Close()
+	client := wire.NewAgentClient(conn)
+	ctx := metadata.AppendToOutgoingContext(context.Background(), "authorization", "Bearer "+token)
+	go inventoryLoop(ctx, client, id)
 	ticker := time.NewTicker(30 * time.Second)
 	for {
-		h, err := sample(id)
-		if err == nil {
-			b, _ := json.Marshal(h)
-			req, e := http.NewRequest("POST", base+"/heartbeat", bytes.NewReader(b))
-			if e != nil {
-				log.Fatal(e)
-			}
-			req.Header.Set("Authorization", "Bearer "+token)
-			r, e := client.Do(req)
-			err = e
-			if e == nil {
-				r.Body.Close()
-				log.Printf("%s %s", id, r.Status)
-			}
+		h, e := sample(id)
+		if e == nil {
+			call, cancel := context.WithTimeout(ctx, 10*time.Second)
+			_, e = client.Heartbeat(call, &wire.Metrics{Id: id, Name: h.Name, Os: h.OS, Arch: h.Arch, Ip: h.IP, Mount: h.Mount, Cpu: h.CPU, Ram: h.RAM, Disk: h.Disk}, grpc.WaitForReady(true))
+			cancel()
 		}
-		if err != nil {
-			log.Print(err)
+		if e != nil {
+			log.Print(e)
 		}
 		<-ticker.C
 	}

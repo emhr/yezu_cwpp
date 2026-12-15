@@ -8,3 +8,10 @@ func TestSample(t *testing.T) {
 		t.Fatal(h, e)
 	}
 }
+
+func TestPluginSelection(t *testing.T) {
+	s := collect(t.Context(), "host", "process,missing")
+	if len(s.Groups) != 2 || len(s.Groups[0].Rows) == 0 || s.Groups[1].Warning == "" {
+		t.Fatal("plugin selection")
+	}
+}

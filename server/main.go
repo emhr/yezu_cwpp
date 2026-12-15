@@ -42,33 +42,34 @@ func (d db) list(ctx context.Context) ([]core.Host, error) {
 var validID = regexp.MustCompile("^[a-zA-Z0-9_.-]{1,80}$")
 
 func same(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
-func api(d store, token, password string) http.Handler {
+func api(d store, password string) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /heartbeat", func(w http.ResponseWriter, r *http.Request) {
-		if !same(r.Header.Get("Authorization"), "Bearer "+token) {
-			w.WriteHeader(401)
-			return
-		}
-		var h core.Host
-		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&h) != nil || !validID.MatchString(h.ID) || h.Name == "" || h.CPU < 0 || h.CPU > 100 || h.RAM < 0 || h.RAM > 100 || h.Disk < 0 || h.Disk > 100 {
-			w.WriteHeader(400)
-			return
-		}
-		h.Seen = time.Now().UTC()
-		if d.put(r.Context(), h) != nil {
-			w.WriteHeader(503)
-			return
-		}
-		w.WriteHeader(204)
-	})
+	authorized := loginRoutes(mux, password)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
-		u, p, ok := r.BasicAuth()
-		if !ok || u != "admin" || !same(p, password) {
-			w.Header().Set("WWW-Authenticate", `Basic realm="Yezu"`)
-			w.WriteHeader(401)
+		w.Header().Set("Cache-Control", "no-store")
+		if !authorized(r) {
+			if r.URL.Path == "/" {
+				http.Redirect(w, r, "/login", 303)
+			} else {
+				w.WriteHeader(401)
+			}
 			return
 		}
-		w.Header().Set("Cache-Control", "no-store")
+		if r.URL.Path == "/assets" {
+			a, ok := d.(inventoryStore)
+			if !ok {
+				w.WriteHeader(503)
+				return
+			}
+			doc, e := a.read(r.Context(), r.URL.Query().Get("id"))
+			if e != nil {
+				w.WriteHeader(404)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(doc)
+			return
+		}
 		switch r.URL.Path {
 		case "/":
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -113,6 +114,8 @@ func main() {
 		addr = "127.0.0.1:8787"
 	}
 	log.Print("Yezu CWPP ", addr)
-	s := http.Server{Addr: addr, Handler: api(db{client.Database("yezu").Collection("hosts")}, token, p), ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
+	storage := db{client.Database("yezu").Collection("hosts")}
+	go serveRPC(storage, token)
+	s := http.Server{Addr: addr, Handler: api(storage, p), ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
 	log.Fatal(s.ListenAndServe())
 }

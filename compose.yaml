@@ -20,7 +20,9 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8787:8787"
+      - "127.0.0.1:8788:8788"
     environment:
+      GRPC_LISTEN: ":8788"
       LISTEN: ":8787"
       MONGO_URI: mongodb://yezu:${MONGO_PASSWORD}@mongo:27017/?authSource=admin
       AGENT_TOKEN: ${AGENT_TOKEN:?set AGENT_TOKEN}

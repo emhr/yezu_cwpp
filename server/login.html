@@ -1,0 +1,29 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>登录 · Yezu CWPP</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 22% 12%,#173e52,transparent 58%),#091a2c;font:15px system-ui;color:#13283b}
+main{width:min(890px,94%);display:grid;grid-template-columns:1.1fr 1fr;border:1px solid #ffffff25;border-radius:24px;overflow:hidden;box-shadow:0 32px 90px #0004}
+aside{color:white;padding:44px;background:#123248;position:relative}b{font-size:22px;letter-spacing:1px}i{font-style:normal;color:#093840;background:#4be4c1;border-radius:9px;padding:5px 12px;margin-right:10px}
+svg{display:block;width:100%;margin:25px 0}small{color:#9bc8d0;letter-spacing:2px}form{background:white;padding:54px 44px}h1{margin:0 0 8px;font-size:27px}p{color:#627287;margin:0 0 30px}label{display:block;margin:20px 0 8px}input,button{font:inherit;width:100%;padding:13px;border-radius:9px;border:1px solid #ced9e0}input:focus{outline:2px solid #0b967d}button{background:#087761;color:white;font-weight:bold;cursor:pointer;border:0}button:hover{background:#065948}output{display:block;color:#ba4229;min-height:40px;padding:8px 0;font-size:13px}
+@media(max-width:680px){main{display:block;max-width:430px}aside{padding:24px}svg,small{display:none}form{padding:32px 24px}}
+</style>
+<main><aside><b><i>Y</i>Yezu CWPP</b>
+<svg viewBox="0 0 340 250" fill="none" stroke="#62e5c7">
+<g stroke-opacity=".25"><circle cx="170" cy="125" r="112"/><circle cx="170" cy="125" r="89"/><path d="M12 90L170 125L313 54M38 200L170 125L315 192M170 3V247" stroke-dasharray="4 5"/></g>
+<g fill="#68edd2"><circle cx="12" cy="90" r="5"/><circle cx="313" cy="54" r="5"/><circle cx="38" cy="200" r="5"/><circle cx="315" cy="192" r="5"/></g>
+<path fill="#114655" stroke-width="3" d="M170 54L228 77V122Q228 168 170 198Q112 168 112 122V77Z"/>
+<path stroke-width="5" stroke-linejoin="round" d="M128 125H151L161 100L178 149L189 125H212"/></svg>
+<small>主机健康与资产管理　/　V0.4</small></aside>
+<form method="post" action="/login"><h1>登录控制台</h1><p>查看主机状态、资源告警与资产清单</p>
+<label for="user">用户名</label><input id="user" name="username" autocomplete="username" value="admin" required>
+<label for="pass">密码</label><input id="pass" type="password" name="password" autocomplete="current-password" placeholder="请输入管理密码" required>
+<output role="alert"></output><button>登 录　→</button></form></main>
+<script>
+const form=document.querySelector('form')
+form.onsubmit=async e=>{
+ e.preventDefault()
+ const msg=form.querySelector('output')
+ try{const r=await fetch('/login',{method:'POST',body:new URLSearchParams(new FormData(form))})
+ if(r.ok)location.replace('/');else msg.textContent='用户名或密码错误'}
+ catch{msg.textContent='连接失败，请检查 SSH 隧道'}
+}
+</script></html>

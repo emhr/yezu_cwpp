@@ -1,0 +1,13 @@
+[Unit]
+Description=Export Docker inventory for Yezu
+After=docker.service
+
+[Service]
+Type=oneshot
+RuntimeDirectory=yezu-inventory
+RuntimeDirectoryPreserve=yes
+Group=yezu-readers
+RuntimeDirectoryMode=0750
+UMask=0027
+TimeoutStartSec=20
+ExecStart=/bin/sh -ec 'docker ps -a --format "{{.Names}}\t{{.Image}}\t{{.State}}" > /run/yezu-inventory/docker.tmp && mv /run/yezu-inventory/docker.tmp /run/yezu-inventory/docker.tsv'
