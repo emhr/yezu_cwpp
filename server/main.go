@@ -79,6 +79,19 @@ func api(d store, password string) http.Handler {
 		case "/":
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Write(page)
+		case "/docker":
+			storage, ok := d.(db)
+			if !ok {
+				w.WriteHeader(503)
+				return
+			}
+			rows, e := storage.dockerList(r.Context())
+			if e != nil {
+				w.WriteHeader(503)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(rows)
 		case "/hosts":
 			hosts, e := d.list(r.Context())
 			if e != nil {

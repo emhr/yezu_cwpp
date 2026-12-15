@@ -9,5 +9,6 @@ RuntimeDirectoryPreserve=yes
 Group=yezu-readers
 RuntimeDirectoryMode=0750
 UMask=0027
-TimeoutStartSec=20
+TimeoutStartSec=25
 ExecStart=/bin/sh -ec 'docker ps -a --format "{{.Names}}\t{{.Image}}\t{{.State}}" > /run/yezu-inventory/docker.tmp && mv /run/yezu-inventory/docker.tmp /run/yezu-inventory/docker.tsv'
+ExecStart=/usr/local/bin/yezu-agent --export-docker

@@ -4,11 +4,15 @@
 *{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#192a41;font:14px system-ui}header{background:#10243b;color:white;padding:21px 6%;display:flex;align-items:center;gap:14px}b{font-size:19px}header b:first-child{background:#42e3bd;color:#10243b;padding:4px 10px;border-radius:9px}main{max-width:1240px;margin:40px auto;padding:0 4%}small{display:block;color:#66788c;margin-top:5px}header span{margin-left:auto;color:#97e8d6}section{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:25px 0}article,.panel{background:white;border-radius:14px;border:1px solid #dfe6ee;padding:22px}strong{display:block;font:600 34px system-ui;margin-top:8px}.panel{overflow:auto}input,select{border:1px solid #d7dfe9;border-radius:7px;padding:10px;margin:0 6px 16px 0;color:inherit;background:white}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:16px 10px;text-align:left;border-top:1px solid #edf1f6}th{font-weight:500;color:#617088;font-size:13px}progress{display:block;width:75px;height:7px;accent-color:#008b78;margin-top:7px}.warn{color:#b54708}.good{color:#007763}#empty{text-align:center;padding:30px;color:#66788c}
 button{background:#e1f6f0;color:#066754;border:0;border-radius:8px;cursor:pointer;padding:9px 14px;font-weight:600}button:hover,button.active{background:#046c5b;color:white}dialog{width:min(890px,96%);border:0;border-radius:17px;color:inherit;padding:25px}dialog::backdrop{background:#09223980}dialog h2{margin:0 0 5px}nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}#list{height:44vh;overflow:auto}#list th{position:sticky;top:0;background:white}#list td{white-space:normal;overflow-wrap:anywhere}#list table{table-layout:fixed}#note{color:#994619}#close{float:right}
 </style>
-<header><b>Y</b><b>Yezu CWPP · v0.6</b><span id="sync">正在连接</span><form method="post" action="/logout"><button>退出登录</button></form></header>
-<main><nav id="views"><button id="home" class="active">主机健康</button><button id="inbox">安全事件与告警</button></nav>
-<div id="events" hidden><h1>安全事件与告警</h1>主机健康 15 秒 · 安全采集 30 秒 · 已结束记录保留 30 天 · 最多展示 300 条
+<header><b>Y</b><b>Yezu CWPP · v0.7</b><span id="sync">正在连接</span><form method="post" action="/logout"><button>退出登录</button></form></header>
+<main><nav id="views"><button id="home" class="active">主机健康</button><button id="dockerTab">容器安全</button><button id="inbox">安全事件与告警</button></nav>
+<div id="events" hidden><div id="dockerView" hidden><h1>容器安全</h1>
+<p>每分钟检查运行中的 Docker 容器。风险项按规则计数，单个容器可能命中多条。</p>
+<div class="panel"><table><thead><tr><th>主机<th>运行中<th>风险项<th>最近检查<th>采集状态</tr></thead><tbody id="scans"></tbody></table><p id="noScans">等待容器快照</p></div>
+<details style="margin:18px 0"><summary>检查范围和告警说明</summary>
+<p>检查特权模式、共享宿主机 PID 或网络、高权限能力、Docker 套接字及关键目录可写挂载。</p><p>按进程名提示人工核实，不能单独证明入侵。采样可能漏掉短时进程。容器停止后相关风险关闭，历史记录保留。</p></details></div><h1>安全事件与告警</h1>主机健康 15 秒 · 安全采集 30 秒 · 已结束记录保留 30 天 · 最多展示 300 条
 <section id="summary"></section>
-<div class="panel"><input id="searchEvent" placeholder="搜索事件或主机"><select id="kind"><option>全部来源</option><option>SSH 登录</option><option>文件变更</option><option>控制台</option><option>主机健康</option><option>采集异常</option></select><select id="state"><option>全部状态</option><option>待确认</option><option>已确认</option><option>已恢复</option><option>审计</option></select>
+<div class="panel"><input id="searchEvent" placeholder="搜索事件或主机"><select id="kind"><option>全部来源</option><option>SSH 登录</option><option>文件变更</option><option>控制台</option><option>主机健康</option><option>采集异常</option><option>容器安全</option></select><select id="state"><option>全部状态</option><option>待确认</option><option>已确认</option><option>已恢复</option><option>审计</option></select>
 <table><thead><tr><th>级别<th>事件与来源<th>最近证据<th>首次 / 最近时间<th>状态<th>操作</tr></thead><tbody id="log"></tbody></table>
 <p id="blank">正在读取…</p></div><details style="margin:20px 0"><summary>安全事件规则与恢复条件</summary><p>SSH 登录成功和失败均记录审计。同主机、同来源 IP 在 5 分钟内失败至少 5 次触发高危告警，窗口内少于 5 次时恢复。</p><p>关键文件对照首次采集的 SHA-256 摘要，内容还原后自动恢复。确认只表示已查看。采集不可用时请检查 yezu-ssh.service。</p></details></div>
 <div id="health"><h1>主机健康</h1>每 10 秒刷新 · 超过 90 秒未收到心跳即离线
@@ -88,15 +92,30 @@ function draw(){
 let events=[]
 const state=e=>e.Level==='审计'?'审计':e.End?'已恢复':e.Ack?'已确认':'待确认'
 const stamp=t=>new Date(t).toLocaleString()
+function drawScans(rows){
+ $('scans').replaceChildren()
+ $('noScans').hidden=rows.length>0
+ for(const r of rows){
+ const tr=add($('scans'),'tr','')
+ const h=data.find(x=>x.ID===r.Host)
+ const stale=Date.now()-Date.parse(r.Seen)>150000
+ add(tr,'td',h?.Name||r.Host)
+ add(tr,'td',r.Running)
+ add(tr,'td',r.Findings,r.Findings?'warn':'good')
+ add(tr,'td',stamp(r.Seen))
+ add(tr,'td',stale?'快照过期':'正常',stale?'warn':'good')
+ }
+}
 function drawEvents(){
+ const visible=events.filter(e=>!$('dockerView').hidden?e.Title.startsWith('容器'):true)
  $('log').replaceChildren();$('summary').replaceChildren()
  for(const k of ['待确认','已确认','已恢复','审计']){
- const count=events.filter(e=>state(e)===k).length
+ const count=visible.filter(e=>state(e)===k).length
  add(add($('summary'),'article',k),'strong',count,k==='待确认'?'warn':'')
  }
- for(const e of events){
+ for(const e of visible){
  const s=state(e)
- const group=e.Title.startsWith('SSH')?1:e.Title==='关键文件变更'?2:e.Source==='控制台'?3:e.Title==='安全采集异常'?5:4
+ const group=e.Title.startsWith('容器')?6:e.Title.startsWith('SSH')?1:e.Title==='关键文件变更'?2:e.Source==='控制台'?3:e.Title==='安全采集异常'?5:4
  if($('kind').selectedIndex&&$('kind').selectedIndex!==group)continue
  if($('state').selectedIndex&&$('state').value!==s)continue
  if(!(e.Title+e.Source+e.Detail).toLowerCase().includes($('searchEvent').value.toLowerCase()))continue
@@ -123,18 +142,30 @@ function drawEvents(){
  $('blank').textContent='暂无匹配的事件'
 }
 async function loadEvents(){
- const res=await fetch('/events')
+ const docker=location.hash==='#docker'
+ const res=await fetch(docker?'/events?docker=1':'/events')
  if(res.status===401)return location.replace('/login')
  if(!res.ok)throw Error()
- events=await res.json();events.sort((a,b)=>Number(!!a.End)-Number(!!b.End)||Date.parse(b.Last)-Date.parse(a.Last));drawEvents()
+ const list=await res.json()
+ if(docker){const r=await fetch('/docker');if(!r.ok)throw Error();drawScans(await r.json())}
+ if(docker!==(location.hash==='#docker'))return
+ events=list;events.sort((a,b)=>Number(!!a.End)-Number(!!b.End)||Date.parse(b.Last)-Date.parse(a.Last));drawEvents()
 }
 $('kind').onchange=$('state').onchange=$('searchEvent').oninput=drawEvents
 function view(){
- const inbox=location.hash==='#events'
+ const docker=location.hash==='#docker'
+ const inbox=docker||location.hash==='#events'
+ $('dockerTab').classList.toggle('active',docker)
+ $('dockerView').hidden=!docker
+ $('kind').hidden=docker
+ $('kind').selectedIndex=0
+ $('searchEvent').value='';$('state').selectedIndex=0
+ events=[];drawEvents()
  $('health').hidden=inbox;$('events').hidden=!inbox
- $('home').classList.toggle('active',!inbox);$('inbox').classList.toggle('active',inbox)
+ $('home').classList.toggle('active',!inbox);$('inbox').classList.toggle('active',inbox&&!docker)
  if(inbox)loadEvents().catch(()=>{$('sync').textContent='事件读取失败'})
 }
+$('dockerTab').onclick=()=>location.hash='docker'
 $('home').onclick=()=>location.hash='hosts'
 $('inbox').onclick=()=>location.hash='events'
 window.onhashchange=view;view()

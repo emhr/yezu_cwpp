@@ -38,10 +38,30 @@ message SecurityReport {
   repeated Login logins = 2;
   map<string,string> files = 3;
   string warning = 4;
+  DockerScan docker = 5;
 }
 message Login {
   int64 micros = 1;
   string account = 2;
   string ip = 3;
   bool accepted = 4;
+}
+
+message DockerScan {
+  int64 sampled = 1;
+  repeated Finding findings = 2;
+  repeated Lifecycle actions = 3;
+  int32 running = 4;
+}
+message Finding {
+  string container = 1;
+  string name = 2;
+  string rule = 3;
+  string process = 4;
+}
+message Lifecycle {
+  int64 nanos = 1;
+  string container = 2;
+  string name = 3;
+  string action = 4;
 }

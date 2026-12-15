@@ -71,4 +71,5 @@ func TestEventLifecycle(t *testing.T) {
 		t.Fatal(n, e)
 	}
 	checkSecurity(t, ctx, a)
+	checkDocker(t, ctx, a)
 }

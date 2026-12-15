@@ -125,7 +125,11 @@ func (a center) routes(mux *http.ServeMux, auth func(*http.Request) bool) {
 			w.WriteHeader(503)
 			return
 		}
-		cur, e := a.c.Find(r.Context(), bson.M{}, options.Find().SetSort(bson.D{{Key: "active", Value: -1}, {Key: "last", Value: -1}}).SetLimit(300))
+		filter := bson.M{}
+		if r.URL.Query().Get("docker") == "1" {
+			filter["title"] = bson.M{"$regex": "^容器"}
+		}
+		cur, e := a.c.Find(r.Context(), filter, options.Find().SetSort(bson.D{{Key: "active", Value: -1}, {Key: "last", Value: -1}}).SetLimit(300))
 		rows := []event{}
 		if e != nil || cur.All(r.Context(), &rows) != nil {
 			w.WriteHeader(503)

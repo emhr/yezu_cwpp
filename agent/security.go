@@ -92,6 +92,9 @@ func securitySample(id string) *wire.SecurityReport {
 		}
 		v.Files[path] = sum
 	}
+	if os.Getenv("YEZU_DOCKER_SECURITY") == "1" {
+		loadDocker(v)
+	}
 	info, e := os.Stat(journalPath)
 	if e != nil || time.Since(info.ModTime()) > 100*time.Second {
 		v.Warning += "SSH 快照不可用"

@@ -1,6 +1,16 @@
-# Yezu CWPP v0.6
+# Yezu CWPP v0.7
 
 学习版主机健康监控平台。Go Agent → gRPC / Protobuf → Go Server → MongoDB → 内嵌中文管理页。资产保存最新快照，告警支持历史回看和确认。暂未实现入侵检测和外部通知。
+
+## v0.7 容器安全
+
+登录后选择「容器安全」或访问 /#docker。资产页列出全部容器，安全页只检查运行中的 Docker 容器，按容器和规则分别计数。共享宿主机网络可能是预期配置，请结合业务确认。进程名匹配仅作排查提示，不证明入侵，不会阻断进程或重启容器。
+
+- 配置检查覆盖特权模式、共享宿主机 PID 和网络、额外 SYS_ADMIN 或 ALL 能力、常用 Docker 套接字路径和部分可写宿主机关键目录。
+- 生命周期审计覆盖创建、启动、退出、重启、删除、OOM。按 3 分钟窗口读取 Docker 事件并去重。事件缓存容量有限，服务离线过久时可能缺失。每分钟检查进程名，可能漏掉短时进程。只上报命中规则的进程名，不上报进程参数、环境变量或完整挂载列表。
+- 同一个容器的持续风险在新快照中合并。下一次完整扫描不再命中时关闭，停止容器也会导致对应告警关闭。快照超过 150 秒会提示过期，不能据此断言主机安全。
+- 仅支持 Linux Docker Engine。先升级服务端、安装新版 Agent，再按下文配置主机安全及 Docker 资产任务。Agent 需同时设置 YEZU_SECURITY=1 和 YEZU_DOCKER_SECURITY=1，修改后重启 Agent。未开启 Docker 安全时不上传该快照。旧版 Agent 不提供安全扫描结果。
+- 本地运行 go test ./...。可选集成测试在隔离测试环境设置 TEST_MONGO_URI 后执行 go test -count=1 ./server -run TestEventLifecycle。模拟样本验证告警和恢复，不执行任何可疑工具。
 
 ## v0.6 主机安全
 
@@ -55,10 +65,12 @@ export AGENT_TOKEN=$(sed -n 's/^AGENT_TOKEN=//p' .env)
 
 ## Docker 资产（可选，Linux systemd）
 
-单独的 systemd 任务每分钟执行 docker ps -a，仅导出名称、镜像、状态。不给 Agent 授予 Docker 控制权限。以管理员身份执行以下步骤。运行 Agent 的用户需要 yezu-readers 补充组，重新登录或重启服务后生效。systemd DynamicUser 可在 Service 段添加 SupplementaryGroups=yezu-readers。
+单独的 systemd 任务以 root 身份每分钟读取 Docker 资产、配置、进程名和事件，在 /run/yezu-inventory 生成受限快照。常驻 Agent 无需 Docker 控制权限。确保 /usr/local/bin/yezu-agent 是可信构建且仅管理员可写。以管理员身份执行以下步骤。运行 Agent 的用户需要 yezu-readers 补充组，重新登录或重启服务后生效。systemd DynamicUser 可在 Service 段添加 SupplementaryGroups=yezu-readers。
 
 ```bash
 getent group yezu-readers || groupadd --system yezu-readers
+go build -o yezu-agent ./agent
+install -o root -g root -m755 yezu-agent /usr/local/bin/yezu-agent
 install -m644 deploy/yezu-inventory.* /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now yezu-inventory.timer

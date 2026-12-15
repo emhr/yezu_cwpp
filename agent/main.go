@@ -50,6 +50,10 @@ func sample(id string) (core.Host, error) {
 	return h, nil
 }
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--export-docker" {
+		exportDocker()
+		return
+	}
 	if len(os.Args) == 2 && os.Args[1] == "--export-ssh" {
 		if err := exportSSH(); err != nil {
 			log.Fatal(err)

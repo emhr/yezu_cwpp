@@ -24,6 +24,9 @@ func (s *rpcServer) Security(ctx context.Context, v *wire.SecurityReport) (*wire
 	if err := s.auth(ctx, v.Id); err != nil {
 		return nil, err
 	}
+	if v.Docker != nil && !validScan(v.Docker, time.Now()) {
+		return nil, status.Error(codes.InvalidArgument, "invalid docker snapshot")
+	}
 	if len(v.Logins) > 2000 || len(v.Warning) > 512 {
 		return nil, status.Error(codes.InvalidArgument, "invalid report")
 	}
@@ -74,6 +77,11 @@ func loginEvents(v *wire.SecurityReport, now time.Time) ([]event, map[string]int
 }
 func (s securityStore) ingest(ctx context.Context, v *wire.SecurityReport, now time.Time) error {
 	a := s.events
+	if v.Docker != nil {
+		if err := s.docker(ctx, v.Id, v.Docker); err != nil {
+			return err
+		}
+	}
 	rows, counts := loginEvents(v, now)
 	writes := []mongo.WriteModel{}
 	for _, row := range rows {

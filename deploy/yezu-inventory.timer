@@ -3,5 +3,6 @@ Description=Refresh Yezu Docker inventory
 [Timer]
 OnBootSec=10
 OnUnitActiveSec=60
+AccuracySec=3
 [Install]
 WantedBy=timers.target
