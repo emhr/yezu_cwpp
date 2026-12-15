@@ -31,6 +31,7 @@ func checkDocker(t *testing.T, ctx context.Context, a center) {
 	defer c.Drop(context.Background())
 	s := securityStore{a, c}
 	v := scanSample(time.Now())
+	v.Containers = []*wire.ContainerProcesses{{Id: strings.Repeat("a", 64), Name: "demo", Total: 1, Processes: []*wire.ProcessInfo{{Pid: 55, Ppid: 1, Name: "worker"}}}}
 	check := func(active int64) {
 		t.Helper()
 		if err := s.docker(ctx, "dock", v); err != nil {
@@ -42,6 +43,10 @@ func checkDocker(t *testing.T, ctx context.Context, a center) {
 		}
 	}
 	check(2)
+	var stored dockerStatus
+	if err := c.FindOne(ctx, bson.M{"_id": "docker/dock"}).Decode(&stored); err != nil || len(stored.Containers) != 1 || len(stored.Containers[0].Processes) != 1 || stored.Containers[0].Processes[0].Pid != 55 {
+		t.Fatal(stored, err)
+	}
 	check(2)
 	v.Sampled += 1000
 	v.Findings = nil

@@ -30,7 +30,25 @@ type dockerConfig struct {
 // Explicitly select fields. Never serialize Config.Env or process arguments.
 const inspectFields = `{"Name":{{json .Name}},"Privileged":{{.HostConfig.Privileged}},"PID":{{json .HostConfig.PidMode}},"Network":{{json .HostConfig.NetworkMode}},"Caps":{{json .HostConfig.CapAdd}},"Mounts":{{json .Mounts}}}`
 
-func inspectRisk(id string, c dockerConfig, comm string) []*wire.Finding {
+// docker top reports PIDs in the host namespace. Request comm only, never args.
+func parseDockerTop(raw string) []*wire.ProcessInfo {
+	var rows []*wire.ProcessInfo
+	for _, line := range strings.Split(raw, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 3 {
+			continue
+		}
+		pid, e := strconv.ParseInt(fields[0], 10, 32)
+		parent, err := strconv.ParseInt(fields[1], 10, 32)
+		if e != nil || err != nil || pid <= 0 || parent < 0 {
+			continue
+		}
+		name := strings.ToValidUTF8(strings.Join(fields[2:], " "), "�")
+		rows = append(rows, &wire.ProcessInfo{Pid: int32(pid), Ppid: int32(parent), Name: name})
+	}
+	return rows
+}
+func inspectRisk(id string, c dockerConfig, processes []*wire.ProcessInfo) []*wire.Finding {
 	var out []*wire.Finding
 	seen := map[string]bool{}
 	add := func(rule, proc string) {
@@ -64,15 +82,8 @@ func inspectRisk(id string, c dockerConfig, comm string) []*wire.Finding {
 			add("hostWrite", "")
 		}
 	}
-	for _, line := range strings.Split(comm, "\n") {
-		fields := strings.Fields(line)
-		if len(fields) != 2 {
-			continue
-		}
-		if _, err := strconv.Atoi(fields[0]); err != nil {
-			continue
-		}
-		n := strings.ToLower(fields[1])
+	for _, proc := range processes {
+		n := strings.ToLower(proc.Name)
 		switch n {
 		case "cdk", "xmrig", "kdevtmpfsi":
 			add("process", n)
@@ -93,6 +104,7 @@ func dockerScan(ctx context.Context) (*wire.DockerScan, error) {
 		return nil, e
 	}
 	s := &wire.DockerScan{}
+	remaining := 8000
 	for _, id := range strings.Fields(ids) {
 		raw, e := run("inspect", "--type", "container", "--format", inspectFields, id)
 		if e != nil {
@@ -102,11 +114,15 @@ func dockerScan(ctx context.Context) (*wire.DockerScan, error) {
 		if e = json.Unmarshal([]byte(raw), &c); e != nil {
 			return nil, e
 		}
-		names, e := run("top", id, "-eo", "pid,comm")
+		names, e := run("top", id, "-eo", "pid,ppid,comm")
 		if e != nil {
 			return nil, e
 		}
-		s.Findings = append(s.Findings, inspectRisk(id, c, names)...)
+		processes := parseDockerTop(names)
+		s.Findings = append(s.Findings, inspectRisk(id, c, processes)...)
+		limit := min(len(processes), 1000, remaining)
+		s.Containers = append(s.Containers, &wire.ContainerProcesses{Id: id, Name: strings.TrimPrefix(c.Name, "/"), Total: int32(len(processes)), Processes: processes[:limit]})
+		remaining -= limit
 		s.Running++
 	}
 	now := time.Now()

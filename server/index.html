@@ -4,11 +4,14 @@
 *{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#192a41;font:14px system-ui}header{background:#10243b;color:white;padding:21px 6%;display:flex;align-items:center;gap:14px}b{font-size:19px}header b:first-child{background:#42e3bd;color:#10243b;padding:4px 10px;border-radius:9px}main{max-width:1240px;margin:40px auto;padding:0 4%}small{display:block;color:#66788c;margin-top:5px}header span{margin-left:auto;color:#97e8d6}section{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:25px 0}article,.panel{background:white;border-radius:14px;border:1px solid #dfe6ee;padding:22px}strong{display:block;font:600 34px system-ui;margin-top:8px}.panel{overflow:auto}input,select{border:1px solid #d7dfe9;border-radius:7px;padding:10px;margin:0 6px 16px 0;color:inherit;background:white}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:16px 10px;text-align:left;border-top:1px solid #edf1f6}th{font-weight:500;color:#617088;font-size:13px}progress{display:block;width:75px;height:7px;accent-color:#008b78;margin-top:7px}.warn{color:#b54708}.good{color:#007763}#empty{text-align:center;padding:30px;color:#66788c}
 button{background:#e1f6f0;color:#066754;border:0;border-radius:8px;cursor:pointer;padding:9px 14px;font-weight:600}button:hover,button.active{background:#046c5b;color:white}dialog{width:min(890px,96%);border:0;border-radius:17px;color:inherit;padding:25px}dialog::backdrop{background:#09223980}dialog h2{margin:0 0 5px}nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}#list{height:44vh;overflow:auto}#list th{position:sticky;top:0;background:white}#list td{white-space:normal;overflow-wrap:anywhere}#list table{table-layout:fixed}#note{color:#994619}#close{float:right}
 </style>
-<header><b>Y</b><b>Yezu CWPP · v0.7</b><span id="sync">正在连接</span><form method="post" action="/logout"><button>退出登录</button></form></header>
+<header><b>Y</b><b>Yezu CWPP · v0.7.1</b><span id="sync">正在连接</span><form method="post" action="/logout"><button>退出登录</button></form></header>
 <main><nav id="views"><button id="home" class="active">主机健康</button><button id="dockerTab">容器安全</button><button id="inbox">安全事件与告警</button></nav>
 <div id="events" hidden><div id="dockerView" hidden><h1>容器安全</h1>
 <p>每分钟检查运行中的 Docker 容器。风险项按规则计数，单个容器可能命中多条。</p>
 <div class="panel"><table><thead><tr><th>主机<th>运行中<th>风险项<th>最近检查<th>采集状态</tr></thead><tbody id="scans"></tbody></table><p id="noScans">等待容器快照</p></div>
+<div class="panel" style="margin-top:16px"><h2>容器进程</h2><small>仅展示运行中容器的最近快照，每分钟采集一次。PID 和父 PID 均来自宿主机。</small>
+<table><thead><tr><th>容器 / ID<th>主机<th>进程数<th>采集时间<th>操作</tr></thead><tbody id="containers"></tbody></table>
+<p id="noContainers">暂无运行中容器的进程快照</p></div>
 <details style="margin:18px 0"><summary>检查范围和告警说明</summary>
 <p>检查特权模式、共享宿主机 PID 或网络、高权限能力、Docker 套接字及关键目录可写挂载。</p><p>按进程名提示人工核实，不能单独证明入侵。采样可能漏掉短时进程。容器停止后相关风险关闭，历史记录保留。</p></details></div><h1>安全事件与告警</h1>主机健康 15 秒 · 安全采集 30 秒 · 已结束记录保留 30 天 · 最多展示 300 条
 <section id="summary"></section>
@@ -20,6 +23,8 @@ button{background:#e1f6f0;color:#066754;border:0;border-radius:8px;cursor:pointe
 <div class="panel"><input id="query" placeholder="搜索主机、IP 或 ID"><select id="filter"><option>全部状态</option><option>在线</option><option>离线</option><option>资源告警</option></select>
 <table><thead><tr><th>主机 / ID<th>系统 / IP<th>CPU<th>内存<th>系统盘<th>最近心跳<th>状态<th>操作</tr></thead><tbody id="rows"></tbody></table>
 <div id="empty">等待 Agent 注册</div></div></div></main>
+<dialog id="processDialog"><button style="float:right" id="dismiss">关闭 ×</button><h2 id="processTitle"></h2><small id="processHint"></small>
+<input style="margin-top:18px" id="processFilter" placeholder="搜索进程名、PID 或父 PID"><div style="height:44vh;overflow:auto"><table><thead><tr><th>进程名<th>宿主机 PID<th>宿主机父 PID</tr></thead><tbody id="processRows"></tbody></table><p id="noProcesses"></p></div></dialog>
 <dialog id="assets"><button id="close">关闭 ×</button><h2 id="title"></h2><small id="stamp"></small><nav id="tabs"></nav><input id="find" placeholder="搜索当前资产"><span id="note"></span><div id="list"></div></dialog>
 <script>
 const $=id=>document.getElementById(id)
@@ -52,11 +57,27 @@ async function showAssets(h){
  const table=add($('list'),'table','')
  const head=add(table,'tr','')
  for(const k of l.slice(1))add(head,'th',k)
+ if(g.kind==='container')add(head,'th','操作')
  for(const item of items){
  const fields=[item.name,item.value,item.detail]
  if(!fields.join(' ').toLowerCase().includes($('find').value.toLowerCase()))continue
  const tr=add(table,'tr','')
  for(const v of fields)add(tr,'td',v||'—')
+ if(g.kind==='container'){
+ const td=add(tr,'td','')
+ if(item.detail!=='running'){td.textContent='已停止或未运行';continue}
+ add(td,'button','查看进程').onclick=async()=>{
+ try{
+ const res=await fetch('/docker')
+ if(res.status===401)return location.replace('/login')
+ if(!res.ok)throw Error()
+ const r=(await res.json()).find(x=>x.Host===h.ID)
+ const c=r?.Containers?.find(x=>x.name===item.name)
+ if(!c)return alert('未找到该容器的最新快照，请到容器安全页核对运行状态。')
+ showProcesses(r,c)
+ }catch{alert('进程快照读取失败')}
+ }
+ }
  }
  if(table.rows.length===1)add($('list'),'p',g.warning?'暂无可展示数据':'没有匹配记录')
  }
@@ -92,7 +113,41 @@ function draw(){
 let events=[]
 const state=e=>e.Level==='审计'?'审计':e.End?'已恢复':e.Ack?'已确认':'待确认'
 const stamp=t=>new Date(t).toLocaleString()
+$('dismiss').onclick=()=>$('processDialog').close()
+function showProcesses(r,c){
+ const all=c.processes||[]
+ const stale=Date.now()-Date.parse(r.Seen)>150000
+ $('processTitle').textContent=c.name+' · '+c.id.slice(0,12)
+ $('processHint').textContent=(stale?'快照过期 · ':'')+stamp(r.Seen)+' · 展示 '+all.length+' / '+(c.total||0)+' 个进程 · 重新打开可刷新'
+ const q=$('processFilter')
+ q.value=''
+ q.oninput=()=>{
+ const body=$('processRows')
+ body.replaceChildren()
+ for(const p of all){
+ const vals=[p.name,p.pid,p.ppid??0]
+ if(!vals.join(' ').toLowerCase().includes(q.value.toLowerCase()))continue
+ const tr=add(body,'tr','')
+ for(const v of vals)add(tr,'td',v)
+ }
+ $('noProcesses').textContent=body.children.length?'':all.length?'没有匹配的进程':c.total?'已达到主机采集上限':'快照中没有进程'
+ }
+ q.oninput()
+ $('processDialog').showModal()
+}
 function drawScans(rows){
+ $('containers').replaceChildren()
+ for(const r of rows){
+ for(const c of r.Containers||[]){
+ const tr=add($('containers'),'tr','')
+ add(add(tr,'td',c.name),'small',c.id.slice(0,12))
+ add(tr,'td',data.find(h=>h.ID===r.Host)?.Name||r.Host)
+ add(tr,'td',c.total||0)
+ add(tr,'td',stamp(r.Seen))
+ add(add(tr,'td',''),'button','查看进程').onclick=()=>showProcesses(r,c)
+ }
+ }
+ $('noContainers').hidden=$('containers').children.length>0
  $('scans').replaceChildren()
  $('noScans').hidden=rows.length>0
  for(const r of rows){

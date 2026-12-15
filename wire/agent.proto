@@ -52,6 +52,7 @@ message DockerScan {
   repeated Finding findings = 2;
   repeated Lifecycle actions = 3;
   int32 running = 4;
+  repeated ContainerProcesses containers = 5;
 }
 message Finding {
   string container = 1;
@@ -64,4 +65,16 @@ message Lifecycle {
   string container = 2;
   string name = 3;
   string action = 4;
+}
+
+message ContainerProcesses {
+  string id = 1;
+  string name = 2;
+  repeated ProcessInfo processes = 3;
+  int32 total = 4;
+}
+message ProcessInfo {
+  int32 pid = 1;
+  int32 ppid = 2;
+  string name = 3;
 }

@@ -30,12 +30,31 @@ type dockerStatus struct {
 	Host              string
 	Seen              time.Time
 	Running, Findings int
+	Containers        []*wire.ContainerProcesses
 }
 
 func validScan(s *wire.DockerScan, now time.Time) bool {
 	age := now.Sub(time.UnixMilli(s.Sampled))
 	if age > 3*time.Minute || age < -time.Minute || s.Running < 0 || len(s.Findings) > 1024 || len(s.Actions) > 512 {
 		return false
+	}
+	count := 0
+	if len(s.Containers) > 0 && len(s.Containers) != int(s.Running) {
+		return false
+	}
+	for _, c := range s.Containers {
+		if !containerID.MatchString(c.Id) || !containerName.MatchString(c.Name) || len(c.Processes) > 1000 || int(c.Total) < len(c.Processes) {
+			return false
+		}
+		count += len(c.Processes)
+		if count > 8000 {
+			return false
+		}
+		for _, p := range c.Processes {
+			if p.Pid <= 0 || p.Ppid < 0 || p.Name == "" || len(p.Name) > 256 {
+				return false
+			}
+		}
 	}
 	for _, f := range s.Findings {
 		if !containerID.MatchString(f.Container) || !containerName.MatchString(f.Name) || rules[f.Rule] == "" {
@@ -100,7 +119,7 @@ func (s securityStore) docker(ctx context.Context, id string, v *wire.DockerScan
 	if err = a.finish(ctx, bson.M{"source": id, "active": bson.M{"$regex": "^" + regexp.QuoteMeta(id) + "/docker/", "$nin": keep}}, at); err != nil {
 		return err
 	}
-	_, err = s.baseline.ReplaceOne(ctx, bson.M{"_id": sid}, dockerStatus{sid, id, at, int(v.Running), len(keep)}, options.Replace().SetUpsert(true))
+	_, err = s.baseline.ReplaceOne(ctx, bson.M{"_id": sid}, dockerStatus{ID: sid, Host: id, Seen: at, Running: int(v.Running), Findings: len(keep), Containers: v.Containers}, options.Replace().SetUpsert(true))
 	return err
 }
 func (d db) dockerList(ctx context.Context) ([]dockerStatus, error) {

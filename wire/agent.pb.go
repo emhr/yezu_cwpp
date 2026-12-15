@@ -487,6 +487,7 @@ type DockerScan struct {
 	Findings      []*Finding             `protobuf:"bytes,2,rep,name=findings,proto3" json:"findings,omitempty"`
 	Actions       []*Lifecycle           `protobuf:"bytes,3,rep,name=actions,proto3" json:"actions,omitempty"`
 	Running       int32                  `protobuf:"varint,4,opt,name=running,proto3" json:"running,omitempty"`
+	Containers    []*ContainerProcesses  `protobuf:"bytes,5,rep,name=containers,proto3" json:"containers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -547,6 +548,13 @@ func (x *DockerScan) GetRunning() int32 {
 		return x.Running
 	}
 	return 0
+}
+
+func (x *DockerScan) GetContainers() []*ContainerProcesses {
+	if x != nil {
+		return x.Containers
+	}
+	return nil
 }
 
 type Finding struct {
@@ -685,6 +693,134 @@ func (x *Lifecycle) GetAction() string {
 	return ""
 }
 
+type ContainerProcesses struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Processes     []*ProcessInfo         `protobuf:"bytes,3,rep,name=processes,proto3" json:"processes,omitempty"`
+	Total         int32                  `protobuf:"varint,4,opt,name=total,proto3" json:"total,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContainerProcesses) Reset() {
+	*x = ContainerProcesses{}
+	mi := &file_wire_agent_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContainerProcesses) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContainerProcesses) ProtoMessage() {}
+
+func (x *ContainerProcesses) ProtoReflect() protoreflect.Message {
+	mi := &file_wire_agent_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContainerProcesses.ProtoReflect.Descriptor instead.
+func (*ContainerProcesses) Descriptor() ([]byte, []int) {
+	return file_wire_agent_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ContainerProcesses) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ContainerProcesses) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ContainerProcesses) GetProcesses() []*ProcessInfo {
+	if x != nil {
+		return x.Processes
+	}
+	return nil
+}
+
+func (x *ContainerProcesses) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+type ProcessInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Pid           int32                  `protobuf:"varint,1,opt,name=pid,proto3" json:"pid,omitempty"`
+	Ppid          int32                  `protobuf:"varint,2,opt,name=ppid,proto3" json:"ppid,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProcessInfo) Reset() {
+	*x = ProcessInfo{}
+	mi := &file_wire_agent_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProcessInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProcessInfo) ProtoMessage() {}
+
+func (x *ProcessInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_wire_agent_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProcessInfo.ProtoReflect.Descriptor instead.
+func (*ProcessInfo) Descriptor() ([]byte, []int) {
+	return file_wire_agent_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ProcessInfo) GetPid() int32 {
+	if x != nil {
+		return x.Pid
+	}
+	return 0
+}
+
+func (x *ProcessInfo) GetPpid() int32 {
+	if x != nil {
+		return x.Ppid
+	}
+	return 0
+}
+
+func (x *ProcessInfo) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 var File_wire_agent_proto protoreflect.FileDescriptor
 
 const file_wire_agent_proto_rawDesc = "" +
@@ -727,13 +863,16 @@ const file_wire_agent_proto_rawDesc = "" +
 	"\x06micros\x18\x01 \x01(\x03R\x06micros\x12\x18\n" +
 	"\aaccount\x18\x02 \x01(\tR\aaccount\x12\x0e\n" +
 	"\x02ip\x18\x03 \x01(\tR\x02ip\x12\x1a\n" +
-	"\baccepted\x18\x04 \x01(\bR\baccepted\"\x96\x01\n" +
+	"\baccepted\x18\x04 \x01(\bR\baccepted\"\xd0\x01\n" +
 	"\n" +
 	"DockerScan\x12\x18\n" +
 	"\asampled\x18\x01 \x01(\x03R\asampled\x12)\n" +
 	"\bfindings\x18\x02 \x03(\v2\r.yezu.FindingR\bfindings\x12)\n" +
 	"\aactions\x18\x03 \x03(\v2\x0f.yezu.LifecycleR\aactions\x12\x18\n" +
-	"\arunning\x18\x04 \x01(\x05R\arunning\"i\n" +
+	"\arunning\x18\x04 \x01(\x05R\arunning\x128\n" +
+	"\n" +
+	"containers\x18\x05 \x03(\v2\x18.yezu.ContainerProcessesR\n" +
+	"containers\"i\n" +
 	"\aFinding\x12\x1c\n" +
 	"\tcontainer\x18\x01 \x01(\tR\tcontainer\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -743,7 +882,16 @@ const file_wire_agent_proto_rawDesc = "" +
 	"\x05nanos\x18\x01 \x01(\x03R\x05nanos\x12\x1c\n" +
 	"\tcontainer\x18\x02 \x01(\tR\tcontainer\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x16\n" +
-	"\x06action\x18\x04 \x01(\tR\x06action2\x83\x01\n" +
+	"\x06action\x18\x04 \x01(\tR\x06action\"\x7f\n" +
+	"\x12ContainerProcesses\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12/\n" +
+	"\tprocesses\x18\x03 \x03(\v2\x11.yezu.ProcessInfoR\tprocesses\x12\x14\n" +
+	"\x05total\x18\x04 \x01(\x05R\x05total\"G\n" +
+	"\vProcessInfo\x12\x10\n" +
+	"\x03pid\x18\x01 \x01(\x05R\x03pid\x12\x12\n" +
+	"\x04ppid\x18\x02 \x01(\x05R\x04ppid\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name2\x83\x01\n" +
 	"\x05Agent\x12+\n" +
 	"\bSecurity\x12\x14.yezu.SecurityReport\x1a\t.yezu.Ack\x12%\n" +
 	"\tHeartbeat\x12\r.yezu.Metrics\x1a\t.yezu.Ack\x12&\n" +
@@ -761,39 +909,43 @@ func file_wire_agent_proto_rawDescGZIP() []byte {
 	return file_wire_agent_proto_rawDescData
 }
 
-var file_wire_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_wire_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_wire_agent_proto_goTypes = []any{
-	(*Ack)(nil),            // 0: yezu.Ack
-	(*Metrics)(nil),        // 1: yezu.Metrics
-	(*Snapshot)(nil),       // 2: yezu.Snapshot
-	(*Group)(nil),          // 3: yezu.Group
-	(*Item)(nil),           // 4: yezu.Item
-	(*SecurityReport)(nil), // 5: yezu.SecurityReport
-	(*Login)(nil),          // 6: yezu.Login
-	(*DockerScan)(nil),     // 7: yezu.DockerScan
-	(*Finding)(nil),        // 8: yezu.Finding
-	(*Lifecycle)(nil),      // 9: yezu.Lifecycle
-	nil,                    // 10: yezu.SecurityReport.FilesEntry
+	(*Ack)(nil),                // 0: yezu.Ack
+	(*Metrics)(nil),            // 1: yezu.Metrics
+	(*Snapshot)(nil),           // 2: yezu.Snapshot
+	(*Group)(nil),              // 3: yezu.Group
+	(*Item)(nil),               // 4: yezu.Item
+	(*SecurityReport)(nil),     // 5: yezu.SecurityReport
+	(*Login)(nil),              // 6: yezu.Login
+	(*DockerScan)(nil),         // 7: yezu.DockerScan
+	(*Finding)(nil),            // 8: yezu.Finding
+	(*Lifecycle)(nil),          // 9: yezu.Lifecycle
+	(*ContainerProcesses)(nil), // 10: yezu.ContainerProcesses
+	(*ProcessInfo)(nil),        // 11: yezu.ProcessInfo
+	nil,                        // 12: yezu.SecurityReport.FilesEntry
 }
 var file_wire_agent_proto_depIdxs = []int32{
 	3,  // 0: yezu.Snapshot.groups:type_name -> yezu.Group
 	4,  // 1: yezu.Group.rows:type_name -> yezu.Item
 	6,  // 2: yezu.SecurityReport.logins:type_name -> yezu.Login
-	10, // 3: yezu.SecurityReport.files:type_name -> yezu.SecurityReport.FilesEntry
+	12, // 3: yezu.SecurityReport.files:type_name -> yezu.SecurityReport.FilesEntry
 	7,  // 4: yezu.SecurityReport.docker:type_name -> yezu.DockerScan
 	8,  // 5: yezu.DockerScan.findings:type_name -> yezu.Finding
 	9,  // 6: yezu.DockerScan.actions:type_name -> yezu.Lifecycle
-	5,  // 7: yezu.Agent.Security:input_type -> yezu.SecurityReport
-	1,  // 8: yezu.Agent.Heartbeat:input_type -> yezu.Metrics
-	2,  // 9: yezu.Agent.Inventory:input_type -> yezu.Snapshot
-	0,  // 10: yezu.Agent.Security:output_type -> yezu.Ack
-	0,  // 11: yezu.Agent.Heartbeat:output_type -> yezu.Ack
-	0,  // 12: yezu.Agent.Inventory:output_type -> yezu.Ack
-	10, // [10:13] is the sub-list for method output_type
-	7,  // [7:10] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	10, // 7: yezu.DockerScan.containers:type_name -> yezu.ContainerProcesses
+	11, // 8: yezu.ContainerProcesses.processes:type_name -> yezu.ProcessInfo
+	5,  // 9: yezu.Agent.Security:input_type -> yezu.SecurityReport
+	1,  // 10: yezu.Agent.Heartbeat:input_type -> yezu.Metrics
+	2,  // 11: yezu.Agent.Inventory:input_type -> yezu.Snapshot
+	0,  // 12: yezu.Agent.Security:output_type -> yezu.Ack
+	0,  // 13: yezu.Agent.Heartbeat:output_type -> yezu.Ack
+	0,  // 14: yezu.Agent.Inventory:output_type -> yezu.Ack
+	12, // [12:15] is the sub-list for method output_type
+	9,  // [9:12] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_wire_agent_proto_init() }
@@ -807,7 +959,7 @@ func file_wire_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_wire_agent_proto_rawDesc), len(file_wire_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
