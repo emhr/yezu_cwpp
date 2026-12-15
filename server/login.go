@@ -11,7 +11,7 @@ import (
 //go:embed login.html
 var loginPage []byte
 
-func loginRoutes(mux *http.ServeMux, password string) func(*http.Request) bool {
+func loginRoutes(mux *http.ServeMux, password string, audit func(bool)) func(*http.Request) bool {
 	var mu sync.Mutex
 	sessions := map[string]time.Time{}
 	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
@@ -22,9 +22,11 @@ func loginRoutes(mux *http.ServeMux, password string) func(*http.Request) bool {
 	mux.HandleFunc("POST /login", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
 		if r.PostFormValue("username") != "admin" || !same(r.PostFormValue("password"), password) {
+			audit(false)
 			http.Error(w, "invalid login", 401)
 			return
 		}
+		audit(true)
 		id := rand.Text()
 		mu.Lock()
 		for k, v := range sessions {

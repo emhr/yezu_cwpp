@@ -47,6 +47,8 @@ func TestAPI(t *testing.T) {
 	}
 	call("GET", "/", "", 303)
 	call("GET", "/assets", "", 401)
+	call("GET", "/events", "", 401)
+	call("POST", "/events/123/ack", "", 401)
 	call("POST", "/login", "username=admin&password=bad", 401)
 	call("POST", "/login", "username=admin&password=pass", 204)
 	call("GET", "/", "", 200)

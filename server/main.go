@@ -44,7 +44,12 @@ var validID = regexp.MustCompile("^[a-zA-Z0-9_.-]{1,80}$")
 func same(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
 func api(d store, password string) http.Handler {
 	mux := http.NewServeMux()
-	authorized := loginRoutes(mux, password)
+	var alerts center
+	if storage, ok := d.(db); ok {
+		alerts.c = storage.c.Database().Collection("events")
+	}
+	authorized := loginRoutes(mux, password, alerts.login)
+	alerts.routes(mux, authorized)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if !authorized(r) {
@@ -115,6 +120,11 @@ func main() {
 	}
 	log.Print("Yezu CWPP ", addr)
 	storage := db{client.Database("yezu").Collection("hosts")}
+	alerts := center{client.Database("yezu").Collection("events")}
+	if err := alerts.init(); err != nil {
+		log.Fatal(err)
+	}
+	go alerts.run(storage)
 	go serveRPC(storage, token)
 	s := http.Server{Addr: addr, Handler: api(storage, p), ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
 	log.Fatal(s.ListenAndServe())

@@ -97,7 +97,7 @@ func containers(_ context.Context, g *wire.Group) error {
 func collect(ctx context.Context, id, enabled string) *wire.Snapshot {
 	snap := &wire.Snapshot{Id: id}
 	if enabled == "" {
-		enabled = "process,port,software,container"
+		enabled = "process,port,container"
 	}
 	for _, name := range strings.Split(enabled, ",") {
 		fn := plugins[name]

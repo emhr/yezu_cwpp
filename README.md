@@ -1,10 +1,13 @@
-# Yezu CWPP v0.4
+# Yezu CWPP v0.5
 
-学习版主机健康监控平台。Go Agent → gRPC / Protobuf → Go Server → MongoDB → 内嵌中文管理页。仅保存最新快照，告警随指标恢复自动消失。暂未实现入侵检测、历史事件和通知。
+学习版主机健康监控平台。Go Agent → gRPC / Protobuf → Go Server → MongoDB → 内嵌中文管理页。资产保存最新快照，告警支持历史回看和确认。暂未实现入侵检测和外部通知。
 
 ## 更新内容
 
-- v0.2 采集插件注册表。通过 PLUGINS 配置启用的内置插件，逗号分隔，默认 process,port,software,container。新插件需编译进 Agent，不支持动态加载。
+- v0.5 安全事件与告警中心。记录控制台管理员登录成功和失败，失败合并计数，5 分钟无新失败自动结束。每 15 秒检查最新心跳，离线时不把上次资源异常标为恢复。相同主机、同类持续告警只保留一条，确认后仍跟踪，恢复后再次触发会生成新记录。MongoDB events 集合保留已结束事件约 30 天。页面最多展示 300 条，活动告警优先。控制台登录审计不包含宿主机 SSH 日志。
+- 软件包采集默认关闭，若需要可在 Agent 环境中指定 PLUGINS=process,port,container,software。
+
+- v0.2 采集插件注册表。通过 PLUGINS 配置启用的内置插件，逗号分隔，默认 process,port,container，可选 software。新插件需编译进 Agent，不支持动态加载。
 - v0.3 心跳和资产快照独立使用 gRPC 一元调用。协议见 wire/agent.proto。旧 HTTP Agent 需要同步升级。
 - v0.4 登录、退出和主机资产详情。点击「查看资产」切换进程、TCP 监听、Debian/Ubuntu 软件包和 Docker 容器。每两分钟更新一次，每类最多 3000 条。低权限时端口所属 PID 可能缺失。非 Debian 系系统不支持 dpkg 盘点。
 - 适用于学习与隔离测试。会话在内存中保存 8 小时，服务重启需重新登录。Web、gRPC 分别只映射到 127.0.0.1 的 8787、8788，禁止直接暴露到公网。
