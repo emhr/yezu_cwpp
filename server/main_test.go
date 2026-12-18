@@ -46,7 +46,11 @@ func TestAPI(t *testing.T) {
 		}
 	}
 	call("GET", "/", "", 303)
-	call("GET", "/baseline.js", "", 401)
+	for _, path := range []string{"/trend", "/policy", "/console.js", "/console.css", "/baseline.js"} {
+		call("GET", path, "", 401)
+	}
+	call("POST", "/policy", "", 401)
+	call("POST", "/events/123/review", "", 401)
 	call("GET", "/assets", "", 401)
 	call("GET", "/events", "", 401)
 	call("GET", "/docker", "", 401)

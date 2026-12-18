@@ -1,6 +1,41 @@
-# Yezu CWPP v0.8
+# Yezu CWPP v1.4.0
 
 学习版主机健康监控平台。Go Agent → gRPC / Protobuf → Go Server → MongoDB → 内嵌中文管理页。资产保存最新快照，告警支持历史回看和确认。暂未实现入侵检测和外部通知。
+
+## v1.4.0 使用指南
+
+- **安全态势** 展示最近快照、待确认分布和七日新增告警。趋势按 UTC 首次触发时间统计，排除审计记录。事件列表和待确认统计最多取 300 条，活动告警优先。
+- **资产中心** 按主机关联容器、镜像、进程和端口，支持分类、搜索和分页。镜像按容器引用计数，同一镜像可出现多次。进程数量受采集上限影响。
+- **事件与告警 → 处置** 支持备注、误报、临时例外和撤销。误报和例外只影响本次告警 24 小时，期间继续检测。恢复后再次触发会生成独立记录。每条事件最多保留最近 100 条处置记录。
+- **策略中心** 调整 CPU、内存和磁盘使用率阈值（1–100%）、心跳超时（60–3600 秒）、健康检查间隔（10–300 秒且不超过超时）。保存至 MongoDB settings 后触发重新评估。策略全局生效，Agent 采样周期不变。
+
+### 离线报告
+
+在「镜像安全」选择已有的 Trivy 镜像 JSON，查看软件包、漏洞和修复版本。未提供 Packages 的报告只能从漏洞记录提取关联包。可用以下命令为自有镜像生成报告，替换 IMAGE 为镜像名。
+
+```sh
+trivy image --format json --list-all-pkgs --output image.json IMAGE
+```
+
+在「Kubernetes」导入 Node 和 Pod 清单，查看节点就绪情况、Pod 归属、镜像及显式配置的特权、UID 0、hostPath 和宿主机命名空间共享。可在有读取权限的环境导出清单。
+
+```sh
+kubectl get nodes,pods -A -o json > cluster.json
+```
+
+两类文件均限 32 MiB，浏览器在本地解析，刷新后清空。控制台不执行扫描、不连接集群，导入结果不写入告警库。清单可能包含环境变量等敏感信息，请妥善保管并避免提交到 Git。
+
+### 预览和测试
+
+在项目根目录执行 `node preview.cjs` 后打开 yezu-preview.html。预览使用模拟数据，刷新即重置，无需连接 MongoDB。正式版可沿用 v0.7.1 Agent，更新服务端后刷新页面。
+
+```sh
+go test ./...
+go vet ./...
+node --test server/baseline.test.cjs server/console.test.cjs
+```
+
+运行 MongoDB 集成测试前，将 TEST_MONGO_URI 指向专用测试实例。
 
 ## v0.8 容器配置基线
 
@@ -44,7 +79,7 @@ systemctl restart yezu-agent
 
 ## 更新内容
 
-- v0.5 安全事件与告警中心。记录控制台管理员登录成功和失败，失败合并计数，5 分钟无新失败自动结束。每 15 秒检查最新心跳，离线时不把上次资源异常标为恢复。相同主机、同类持续告警只保留一条，确认后仍跟踪，恢复后再次触发会生成新记录。MongoDB events 集合保留已结束事件约 30 天。页面最多展示 300 条，活动告警优先。
+- v0.5 安全事件与告警中心。记录控制台管理员登录成功和失败，失败合并计数，5 分钟无新失败自动结束。默认每 15 秒检查最新心跳，离线时不把上次资源异常标为恢复。相同主机、同类持续告警只保留一条，确认后仍跟踪，恢复后再次触发会生成新记录。MongoDB events 集合保留已结束事件约 30 天。页面最多展示 300 条，活动告警优先。
 - 软件包采集默认关闭，若需要可在 Agent 环境中指定 PLUGINS=process,port,container,software。
 
 - v0.2 采集插件注册表。通过 PLUGINS 配置启用的内置插件，逗号分隔，默认 process,port,container，可选 software。新插件需编译进 Agent，不支持动态加载。
@@ -93,6 +128,6 @@ systemctl start yezu-inventory.service
 
 1. agent/main.go 每 30 秒采样，agent/plugins.go 独立采集资产。
 2. server/rpc.go 校验令牌，按主机 ID 写入 yezu.hosts 和 yezu.inventory。保留最新快照。
-3. core/model.go 超过 90 秒离线，CPU 或内存达到 85%、磁盘达到 90% 时告警。
+3. core/model.go 默认超过 90 秒离线，CPU 或内存达到 85%、磁盘达到 90% 时告警。
 4. server/login.go 处理会话，server/index.html 每 10 秒刷新主机，详情页重新打开可获取最新快照。
 5. 运行 go test ./... 与 go vet ./...。准备好 .env 后在独立环境运行 sh smoke.sh（需要 curl、Python 3、Go 和 Compose），启动服务、上报测试主机并验证回读。脚本退出后保留服务与测试记录。

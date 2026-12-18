@@ -22,6 +22,12 @@ var page []byte
 //go:embed baseline.js
 var baselineJS []byte
 
+//go:embed console.js
+var consoleJS []byte
+
+//go:embed console.css
+var consoleCSS []byte
+
 type store interface {
 	put(context.Context, core.Host) error
 	list(context.Context) ([]core.Host, error)
@@ -53,6 +59,7 @@ func api(d store, password string) http.Handler {
 	}
 	authorized := loginRoutes(mux, password, alerts.login)
 	alerts.routes(mux, authorized)
+	alerts.consoleRoutes(mux, authorized)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if !authorized(r) {
@@ -82,6 +89,12 @@ func api(d store, password string) http.Handler {
 		case "/":
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Write(page)
+		case "/console.js":
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+			w.Write(consoleJS)
+		case "/console.css":
+			w.Header().Set("Content-Type", "text/css; charset=utf-8")
+			w.Write(consoleCSS)
 		case "/baseline.js":
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 			w.Write(baselineJS)
@@ -104,10 +117,15 @@ func api(d store, password string) http.Handler {
 				w.WriteHeader(503)
 				return
 			}
+			p, e := alerts.policy(r.Context())
+			if e != nil {
+				w.WriteHeader(503)
+				return
+			}
 			out := []core.Status{}
 			now := time.Now()
 			for _, h := range hosts {
-				out = append(out, h.Status(now))
+				out = append(out, h.Evaluate(now, p))
 			}
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(out)

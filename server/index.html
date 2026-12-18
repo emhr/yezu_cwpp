@@ -7,9 +7,14 @@ button{background:#e1f6f0;color:#066754;border:0;border-radius:8px;cursor:pointe
 #baseRows summary{cursor:pointer;font-weight:600}#baseRows summary span{float:right}
 #baseRows td{white-space:normal;min-width:100px;max-width:410px;line-height:1.65;overflow-wrap:anywhere}
 #baseHint{margin-bottom:12px}#baseRows table{margin-top:12px}
-</style>
-<header><b>Y</b><b>Yezu CWPP · v0.8</b><span id="sync">正在连接</span><form method="post" action="/logout"><button>退出登录</button></form></header>
-<main><nav id="views"><button id="home" class="active">主机健康</button><button id="dockerTab">容器安全</button><button id="inbox">安全事件与告警</button></nav>
+</style><link rel="stylesheet" href="/console.css">
+<header><b>Y</b><b>Yezu CWPP · v1.4</b><span id="sync">正在连接</span><form method="post" action="/logout"><button>退出登录</button></form></header>
+<main><nav id="views"><button data-page="overview">安全态势</button><button id="home" data-page="hosts">主机健康</button><button data-page="catalog">资产中心</button><button id="dockerTab" data-page="docker">容器安全</button><button id="inbox" data-page="events">事件与告警</button><button data-page="images">镜像安全</button><button data-page="cluster">Kubernetes</button><button data-page="policy">策略中心</button></nav>
+<div id="extra" hidden></div>
+<dialog id="review"><button style="float:right" onclick="this.parentElement.close()">关闭 ×</button><h2 id="reviewTitle"></h2><p id="reviewDetail"></p><div id="history"></div>
+<form id="reviewForm"><select id="reviewAction"><option>备注</option><option>误报</option><option>临时例外</option><option>取消例外</option></select>
+<small>误报和临时例外仅对本次告警生效 24 小时，继续记录检测结果。</small>
+<textarea id="reviewNote" maxlength="300" required placeholder="填写核实依据或处置说明"></textarea><button>保存记录</button><span id="reviewError" class="warn"></span></form></dialog>
 <div id="events" hidden><div id="dockerView" hidden><h1>容器安全</h1>
 <p>每分钟检查运行中的 Docker 容器。风险项按规则计数，单个容器可能命中多条。</p>
 <div class="panel"><table><thead><tr><th>主机<th>运行中<th>风险项<th>最近检查<th>采集状态</tr></thead><tbody id="scans"></tbody></table><p id="noScans">等待容器快照</p></div>
@@ -26,12 +31,12 @@ button{background:#e1f6f0;color:#066754;border:0;border-radius:8px;cursor:pointe
 <table><thead><tr><th>容器 / ID<th>主机<th>进程数<th>采集时间<th>操作</tr></thead><tbody id="containers"></tbody></table>
 <p id="noContainers">暂无运行中容器的进程快照</p></div>
 <details style="margin:18px 0"><summary>检查范围和告警说明</summary>
-<p>检查特权模式、共享宿主机 PID 或网络、高权限能力、Docker 套接字及关键目录可写挂载。</p><p>按进程名提示人工核实，不能单独证明入侵。采样可能漏掉短时进程。容器停止后相关风险关闭，历史记录保留。</p></details></div><h1>安全事件与告警</h1>主机健康 15 秒 · 安全采集 30 秒 · 已结束记录保留 30 天 · 最多展示 300 条
+<p>检查特权模式、共享宿主机 PID 或网络、高权限能力、Docker 套接字及关键目录可写挂载。</p><p>按进程名提示人工核实，不能单独证明入侵。采样可能漏掉短时进程。容器停止后相关风险关闭，历史记录保留。</p></details></div><h1>安全事件与告警</h1>主机健康按策略检查 · 安全采集 30 秒 · 已结束记录保留 30 天 · 最多展示 300 条
 <section id="summary"></section>
-<div class="panel"><input id="searchEvent" placeholder="搜索事件或主机"><select id="kind"><option>全部来源</option><option>SSH 登录</option><option>文件变更</option><option>控制台</option><option>主机健康</option><option>采集异常</option><option>容器安全</option></select><select id="state"><option>全部状态</option><option>待确认</option><option>已确认</option><option>已恢复</option><option>审计</option></select>
+<div class="panel"><input id="searchEvent" placeholder="搜索事件或主机"><select id="kind"><option>全部来源</option><option>SSH 登录</option><option>文件变更</option><option>控制台</option><option>主机健康</option><option>采集异常</option><option>容器安全</option></select><select id="state"><option>全部状态</option><option>待确认</option><option>已确认</option><option>例外中</option><option>已恢复</option><option>审计</option></select>
 <table><thead><tr><th>级别<th>事件与来源<th>最近证据<th>首次 / 最近时间<th>状态<th>操作</tr></thead><tbody id="log"></tbody></table>
 <p id="blank">正在读取…</p></div><details style="margin:20px 0"><summary>安全事件规则与恢复条件</summary><p>SSH 登录成功和失败均记录审计。同主机、同来源 IP 在 5 分钟内失败至少 5 次触发高危告警，窗口内少于 5 次时恢复。</p><p>关键文件对照首次采集的 SHA-256 摘要，内容还原后自动恢复。确认只表示已查看。采集不可用时请检查 yezu-ssh.service。</p></details></div>
-<div id="health"><h1>主机健康</h1>每 10 秒刷新 · 超过 90 秒未收到心跳即离线
+<div id="health"><h1>主机健康</h1>每 10 秒刷新 · 离线阈值由策略中心设置
 <section id="cards"></section>
 <div class="panel"><input id="query" placeholder="搜索主机、IP 或 ID"><select id="filter"><option>全部状态</option><option>在线</option><option>离线</option><option>资源告警</option></select>
 <table><thead><tr><th>主机 / ID<th>系统 / IP<th>CPU<th>内存<th>系统盘<th>最近心跳<th>状态<th>操作</tr></thead><tbody id="rows"></tbody></table>
@@ -39,7 +44,7 @@ button{background:#e1f6f0;color:#066754;border:0;border-radius:8px;cursor:pointe
 <dialog id="processDialog"><button style="float:right" id="dismiss">关闭 ×</button><h2 id="processTitle"></h2><small id="processHint"></small>
 <input style="margin-top:18px" id="processFilter" placeholder="搜索进程名、PID 或父 PID"><div style="height:44vh;overflow:auto"><table><thead><tr><th>进程名<th>宿主机 PID<th>宿主机父 PID</tr></thead><tbody id="processRows"></tbody></table><p id="noProcesses"></p></div></dialog>
 <dialog id="assets"><button id="close">关闭 ×</button><h2 id="title"></h2><small id="stamp"></small><nav id="tabs"></nav><input id="find" placeholder="搜索当前资产"><span id="note"></span><div id="list"></div></dialog>
-<script src="/baseline.js"></script>
+<script src="/console.js"></script><script src="/baseline.js"></script>
 <script>
 const $=id=>document.getElementById(id)
 let data=[]
@@ -125,7 +130,7 @@ function draw(){
  $('empty').textContent=data.length?'没有匹配的主机':'等待 Agent 注册'
 }
 let events=[]
-const state=e=>e.Level==='审计'?'审计':e.End?'已恢复':e.Ack?'已确认':'待确认'
+const state=disposition
 const stamp=t=>new Date(t).toLocaleString()
 $('dismiss').onclick=()=>$('processDialog').close()
 function showProcesses(r,c){
@@ -179,7 +184,7 @@ function drawScans(rows){
 function drawEvents(){
  const visible=events.filter(e=>!$('dockerView').hidden?e.Title.startsWith('容器'):true)
  $('log').replaceChildren();$('summary').replaceChildren()
- for(const k of ['待确认','已确认','已恢复','审计']){
+ for(const k of ['待确认','已确认','例外中','已恢复','审计']){
  const count=visible.filter(e=>state(e)===k).length
  add(add($('summary'),'article',k),'strong',count,k==='待确认'?'warn':'')
  }
@@ -198,7 +203,9 @@ function drawEvents(){
  const status=td(s);status.className=s==='待确认'?'warn':'good'
  if(e.Ack)add(status,'small','确认 '+stamp(e.Ack))
  if(e.End&&e.Level!=='审计')add(status,'small','结束 '+stamp(e.End))
+ if(s==='例外中')add(status,'small','到期 '+stamp(e.Expires))
  const action=td('')
+ if(s!=='审计')add(action,'button',e.End?'记录':'处置').onclick=()=>reviewEvent(e)
  if(s==='待确认')add(action,'button','确认').onclick=async()=>{
  try{
  const r=await fetch('/events/'+e.ID+'/ack',{method:'POST',headers:{'X-Yezu':'ack'}})
@@ -223,24 +230,21 @@ async function loadEvents(){
 }
 $('kind').onchange=$('state').onchange=$('searchEvent').oninput=drawEvents
 function view(){
- const docker=location.hash==='#docker'
- const inbox=docker||location.hash==='#events'
- $('dockerTab').classList.toggle('active',docker)
- $('dockerView').hidden=!docker
- $('kind').hidden=docker
- $('kind').selectedIndex=0
- $('searchEvent').value='';$('state').selectedIndex=0
+ const page=location.hash.slice(1)||'overview'
+ const inbox=['events','docker'].includes(page),docker=page==='docker'
+ for(const b of $('views').children)b.classList.toggle('active',b.dataset.page===page)
+ $('health').hidden=page!=='hosts';$('events').hidden=!inbox
+ $('extra').hidden=inbox||page==='hosts'
+ $('dockerView').hidden=!docker;$('kind').hidden=docker
+ $('kind').selectedIndex=0;$('searchEvent').value='';$('state').selectedIndex=0
  events=[];drawEvents()
- $('health').hidden=inbox;$('events').hidden=!inbox
- $('home').classList.toggle('active',!inbox);$('inbox').classList.toggle('active',inbox&&!docker)
  if(inbox)loadEvents().catch(()=>{$('sync').textContent='事件读取失败'})
+ if(!$('extra').hidden)openExtra(page)
 }
-$('dockerTab').onclick=()=>location.hash='docker'
-$('home').onclick=()=>location.hash='hosts'
-$('inbox').onclick=()=>location.hash='events'
+for(const b of $('views').children)b.onclick=()=>location.hash=b.dataset.page
 window.onhashchange=view;view()
 async function refresh(){
- try{const res=await fetch('/hosts');if(res.status===401)return location.replace('/login');if(!res.ok)throw Error();data=await res.json();draw();if(!$('events').hidden)await loadEvents();$('sync').textContent='已更新 '+new Date().toLocaleTimeString()}
+ try{const res=await fetch('/hosts');if(res.status===401)return location.replace('/login');if(!res.ok)throw Error();data=await res.json();draw();if(!location.hash||location.hash==='#overview')await openExtra('overview');if(!$('events').hidden)await loadEvents();$('sync').textContent='已更新 '+new Date().toLocaleTimeString()}
  catch{$('sync').textContent='刷新失败 · 数据可能过期'}
  setTimeout(refresh,10000)
 }

@@ -13,7 +13,13 @@ import (
 	"time"
 )
 
+type review struct {
+	At           time.Time
+	Action, Note string
+}
 type event struct {
+	Reviews                      []review
+	Expires                      *time.Time
 	ID                           bson.ObjectID `bson:"_id,omitempty"`
 	Source, Title, Level, Detail string
 	Count                        int
@@ -57,8 +63,11 @@ func (a center) login(ok bool) {
 	}
 }
 func conditions(h core.Host, now time.Time) map[string]event {
+	return evaluate(h, now, core.Defaults())
+}
+func evaluate(h core.Host, now time.Time, p core.Policy) map[string]event {
 	out := map[string]event{}
-	for _, alarm := range h.Status(now).Alerts {
+	for _, alarm := range h.Evaluate(now, p).Alerts {
 		e := event{Source: h.Name + " · " + h.ID, Level: "中", Title: alarm + " 使用率过高"}
 		switch alarm {
 		case "心跳超时":
@@ -66,17 +75,20 @@ func conditions(h core.Host, now time.Time) map[string]event {
 			e.Level = "高"
 			e.Detail = "最近心跳 " + h.Seen.UTC().Format(time.RFC3339)
 		case "CPU":
-			e.Detail = fmt.Sprintf("%.1f%% ≥ 85%%", h.CPU)
+			e.Detail = fmt.Sprintf("%.1f%% ≥ %d%%", h.CPU, p.CPU)
 		case "内存":
-			e.Detail = fmt.Sprintf("%.1f%% ≥ 85%%", h.RAM)
+			e.Detail = fmt.Sprintf("%.1f%% ≥ %d%%", h.RAM, p.RAM)
 		case "磁盘":
-			e.Detail = fmt.Sprintf("%.1f%% ≥ 90%%", h.Disk)
+			e.Detail = fmt.Sprintf("%.1f%% ≥ %d%%", h.Disk, p.Disk)
 		}
 		out[h.ID+"/"+alarm] = e
 	}
 	return out
 }
 func (a center) scan(ctx context.Context, d store) error {
+	return a.scanWith(ctx, d, core.Defaults())
+}
+func (a center) scanWith(ctx context.Context, d store, p core.Policy) error {
 	hosts, e := d.list(ctx)
 	if e != nil {
 		return e
@@ -86,7 +98,7 @@ func (a center) scan(ctx context.Context, d store) error {
 		return e
 	}
 	for _, h := range hosts {
-		alerts := conditions(h, now)
+		alerts := evaluate(h, now, p)
 		clear := []string{}
 		for _, kind := range []string{"CPU", "内存", "磁盘", "心跳超时"} {
 			key := h.ID + "/" + kind
@@ -94,7 +106,7 @@ func (a center) scan(ctx context.Context, d store) error {
 				if e = a.raise(ctx, key, v, now); e != nil {
 					return e
 				}
-			} else if kind == "心跳超时" || h.Status(now).Online {
+			} else if kind == "心跳超时" || h.Evaluate(now, p).Online {
 				clear = append(clear, key)
 			}
 		}
@@ -105,14 +117,6 @@ func (a center) scan(ctx context.Context, d store) error {
 		}
 	}
 	return nil
-}
-func (a center) run(d store) {
-	for {
-		if e := a.scan(context.Background(), d); e != nil {
-			log.Print("event scan: ", e)
-		}
-		time.Sleep(15 * time.Second)
-	}
 }
 func (a center) routes(mux *http.ServeMux, auth func(*http.Request) bool) {
 	mux.HandleFunc("GET /events", func(w http.ResponseWriter, r *http.Request) {
@@ -148,7 +152,7 @@ func (a center) routes(mux *http.ServeMux, auth func(*http.Request) bool) {
 			w.WriteHeader(400)
 			return
 		}
-		res, e := a.c.UpdateOne(r.Context(), bson.M{"_id": id, "active": bson.M{"$exists": true}, "ack": nil}, bson.M{"$set": bson.M{"ack": time.Now().UTC()}})
+		res, e := a.c.UpdateOne(r.Context(), bson.M{"_id": id, "active": bson.M{"$exists": true}, "ack": nil}, bson.M{"$set": bson.M{"ack": time.Now().UTC()}, "$push": bson.M{"reviews": review{At: time.Now().UTC(), Action: "确认"}}})
 		if e != nil {
 			w.WriteHeader(503)
 			return

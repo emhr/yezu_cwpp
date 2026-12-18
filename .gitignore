@@ -4,3 +4,6 @@ agent.id
 yezu-agent
 yezu-server
 *.log
+/yezu-preview.html
+/image.json
+/cluster.json
