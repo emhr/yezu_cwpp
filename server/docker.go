@@ -25,7 +25,33 @@ var rules = map[string]string{
 	"process":      "可疑进程名",
 }
 
+// A missing map denotes a legacy or incomplete snapshot. Empty slices mean
+// that the configuration checks ran and none of them matched.
+func configFailures(v *wire.DockerScan) map[string][]string {
+	if len(v.Containers) != int(v.Running) {
+		return nil
+	}
+	failed := map[string][]string{}
+	for _, c := range v.Containers {
+		if _, exists := failed[c.Id]; exists {
+			return nil
+		}
+		failed[c.Id] = []string{}
+	}
+	for _, f := range v.Findings {
+		if f.Rule == "process" {
+			continue
+		}
+		if _, ok := failed[f.Container]; !ok {
+			return nil
+		}
+		failed[f.Container] = append(failed[f.Container], f.Rule)
+	}
+	return failed
+}
+
 type dockerStatus struct {
+	ConfigFailures    map[string][]string
 	ID                string `bson:"_id"`
 	Host              string
 	Seen              time.Time
@@ -119,7 +145,7 @@ func (s securityStore) docker(ctx context.Context, id string, v *wire.DockerScan
 	if err = a.finish(ctx, bson.M{"source": id, "active": bson.M{"$regex": "^" + regexp.QuoteMeta(id) + "/docker/", "$nin": keep}}, at); err != nil {
 		return err
 	}
-	_, err = s.baseline.ReplaceOne(ctx, bson.M{"_id": sid}, dockerStatus{ID: sid, Host: id, Seen: at, Running: int(v.Running), Findings: len(keep), Containers: v.Containers}, options.Replace().SetUpsert(true))
+	_, err = s.baseline.ReplaceOne(ctx, bson.M{"_id": sid}, dockerStatus{ID: sid, Host: id, Seen: at, Running: int(v.Running), Findings: len(keep), Containers: v.Containers, ConfigFailures: configFailures(v)}, options.Replace().SetUpsert(true))
 	return err
 }
 func (d db) dockerList(ctx context.Context) ([]dockerStatus, error) {

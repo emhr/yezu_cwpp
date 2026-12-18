@@ -58,3 +58,27 @@ func checkDocker(t *testing.T, ctx context.Context, a center) {
 		t.Fatal(n, err)
 	}
 }
+
+func TestConfigFailures(t *testing.T) {
+	v := scanSample(time.Now())
+	if configFailures(v) != nil {
+		t.Fatal("missing container list")
+	}
+	id := v.Findings[0].Container
+	v.Containers = []*wire.ContainerProcesses{{Id: id, Name: "demo"}}
+	got := configFailures(v)
+	if len(got[id]) != 1 || got[id][0] != "privileged" {
+		t.Fatal(got)
+	}
+	v.Findings = v.Findings[:1]
+	b, err := bson.Marshal(dockerStatus{ConfigFailures: configFailures(v)})
+	var saved dockerStatus
+	if err != nil || bson.Unmarshal(b, &saved) != nil || saved.ConfigFailures[id] == nil || len(saved.ConfigFailures[id]) != 0 {
+		t.Fatal("clean result lost")
+	}
+	v.Containers[0].Id = strings.Repeat("b", 64)
+	v.Findings = scanSample(time.Now()).Findings
+	if configFailures(v) != nil {
+		t.Fatal("orphaned finding")
+	}
+}

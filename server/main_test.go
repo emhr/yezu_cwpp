@@ -46,6 +46,7 @@ func TestAPI(t *testing.T) {
 		}
 	}
 	call("GET", "/", "", 303)
+	call("GET", "/baseline.js", "", 401)
 	call("GET", "/assets", "", 401)
 	call("GET", "/events", "", 401)
 	call("GET", "/docker", "", 401)
@@ -53,6 +54,7 @@ func TestAPI(t *testing.T) {
 	call("POST", "/login", "username=admin&password=bad", 401)
 	call("POST", "/login", "username=admin&password=pass", 204)
 	call("GET", "/", "", 200)
+	call("GET", "/baseline.js", "", 200)
 	call("GET", "/hosts", "", 200)
 	call("POST", "/logout", "", 303)
 	call("GET", "/hosts", "", 401)

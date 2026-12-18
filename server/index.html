@@ -3,12 +3,25 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#192a41;font:14px system-ui}header{background:#10243b;color:white;padding:21px 6%;display:flex;align-items:center;gap:14px}b{font-size:19px}header b:first-child{background:#42e3bd;color:#10243b;padding:4px 10px;border-radius:9px}main{max-width:1240px;margin:40px auto;padding:0 4%}small{display:block;color:#66788c;margin-top:5px}header span{margin-left:auto;color:#97e8d6}section{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:25px 0}article,.panel{background:white;border-radius:14px;border:1px solid #dfe6ee;padding:22px}strong{display:block;font:600 34px system-ui;margin-top:8px}.panel{overflow:auto}input,select{border:1px solid #d7dfe9;border-radius:7px;padding:10px;margin:0 6px 16px 0;color:inherit;background:white}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:16px 10px;text-align:left;border-top:1px solid #edf1f6}th{font-weight:500;color:#617088;font-size:13px}progress{display:block;width:75px;height:7px;accent-color:#008b78;margin-top:7px}.warn{color:#b54708}.good{color:#007763}#empty{text-align:center;padding:30px;color:#66788c}
 button{background:#e1f6f0;color:#066754;border:0;border-radius:8px;cursor:pointer;padding:9px 14px;font-weight:600}button:hover,button.active{background:#046c5b;color:white}dialog{width:min(890px,96%);border:0;border-radius:17px;color:inherit;padding:25px}dialog::backdrop{background:#09223980}dialog h2{margin:0 0 5px}nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}#list{height:44vh;overflow:auto}#list th{position:sticky;top:0;background:white}#list td{white-space:normal;overflow-wrap:anywhere}#list table{table-layout:fixed}#note{color:#994619}#close{float:right}
+#baseRows details{border-top:1px solid #e7edf3;padding:14px 0}
+#baseRows summary{cursor:pointer;font-weight:600}#baseRows summary span{float:right}
+#baseRows td{white-space:normal;min-width:100px;max-width:410px;line-height:1.65;overflow-wrap:anywhere}
+#baseHint{margin-bottom:12px}#baseRows table{margin-top:12px}
 </style>
-<header><b>Y</b><b>Yezu CWPP · v0.7.1</b><span id="sync">正在连接</span><form method="post" action="/logout"><button>退出登录</button></form></header>
+<header><b>Y</b><b>Yezu CWPP · v0.8</b><span id="sync">正在连接</span><form method="post" action="/logout"><button>退出登录</button></form></header>
 <main><nav id="views"><button id="home" class="active">主机健康</button><button id="dockerTab">容器安全</button><button id="inbox">安全事件与告警</button></nav>
 <div id="events" hidden><div id="dockerView" hidden><h1>容器安全</h1>
 <p>每分钟检查运行中的 Docker 容器。风险项按规则计数，单个容器可能命中多条。</p>
 <div class="panel"><table><thead><tr><th>主机<th>运行中<th>风险项<th>最近检查<th>采集状态</tr></thead><tbody id="scans"></tbody></table><p id="noScans">等待容器快照</p></div>
+<div class="panel" style="margin-top:16px" id="baseline">
+<h2>容器配置基线</h2>
+<small>每个运行中容器检查 6 项配置。仅统计近 150 秒内的完整快照，进程告警单独统计。</small>
+<section id="baseStats"></section>
+<nav><button id="byRule" class="active">按检查项</button><button id="byContainer">按容器</button><button style="margin-left:auto" id="csv">导出筛选结果 CSV</button></nav>
+<input id="baseSearch" placeholder="主机、容器、ID 或检查项" aria-label="搜索配置基线">
+<select id="baseFilter" aria-label="检查结果"><option value="">全部结果</option><option>未通过</option><option>通过</option></select>
+<small id="baseHint" role="status"></small>
+<div id="baseRows"></div></div>
 <div class="panel" style="margin-top:16px"><h2>容器进程</h2><small>仅展示运行中容器的最近快照，每分钟采集一次。PID 和父 PID 均来自宿主机。</small>
 <table><thead><tr><th>容器 / ID<th>主机<th>进程数<th>采集时间<th>操作</tr></thead><tbody id="containers"></tbody></table>
 <p id="noContainers">暂无运行中容器的进程快照</p></div>
@@ -26,6 +39,7 @@ button{background:#e1f6f0;color:#066754;border:0;border-radius:8px;cursor:pointe
 <dialog id="processDialog"><button style="float:right" id="dismiss">关闭 ×</button><h2 id="processTitle"></h2><small id="processHint"></small>
 <input style="margin-top:18px" id="processFilter" placeholder="搜索进程名、PID 或父 PID"><div style="height:44vh;overflow:auto"><table><thead><tr><th>进程名<th>宿主机 PID<th>宿主机父 PID</tr></thead><tbody id="processRows"></tbody></table><p id="noProcesses"></p></div></dialog>
 <dialog id="assets"><button id="close">关闭 ×</button><h2 id="title"></h2><small id="stamp"></small><nav id="tabs"></nav><input id="find" placeholder="搜索当前资产"><span id="note"></span><div id="list"></div></dialog>
+<script src="/baseline.js"></script>
 <script>
 const $=id=>document.getElementById(id)
 let data=[]
@@ -136,6 +150,7 @@ function showProcesses(r,c){
  $('processDialog').showModal()
 }
 function drawScans(rows){
+ renderBaseline(rows,data)
  $('containers').replaceChildren()
  for(const r of rows){
  for(const c of r.Containers||[]){

@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict')
+const {baselineData,resultCSV}=require('./baseline.js')
+const now=Date.now()
+const scan={Seen:new Date(now).toISOString(),Running:2,Host:'h',Containers:[{id:'a',name:'app'},{id:'b',name:'db'}],ConfigFailures:{a:['privileged','hostPID'],b:[]}}
+const {items,skipped}=baselineData([scan,{...scan,ConfigFailures:null},{...scan,Seen:new Date(now-151000).toISOString()}],[{ID:'h',Name:'=demo'}],now)
+assert.equal(items.length,12)
+assert.equal(items.filter(r=>r.result==='未通过').length,2)
+assert.equal(skipped.length,2)
+assert.equal(baselineData([{...scan,ConfigFailures:{a:[]}}],[],now).items.length,0)
+const csv=resultCSV(items.slice(0,1))
+assert.equal(csv.split('\r\n').length,2)
+assert.ok(csv.includes("'=demo"))

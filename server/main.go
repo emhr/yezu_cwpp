@@ -19,6 +19,9 @@ import (
 //go:embed index.html
 var page []byte
 
+//go:embed baseline.js
+var baselineJS []byte
+
 type store interface {
 	put(context.Context, core.Host) error
 	list(context.Context) ([]core.Host, error)
@@ -79,6 +82,9 @@ func api(d store, password string) http.Handler {
 		case "/":
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Write(page)
+		case "/baseline.js":
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+			w.Write(baselineJS)
 		case "/docker":
 			storage, ok := d.(db)
 			if !ok {
